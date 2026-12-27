@@ -114,6 +114,21 @@ const UI = (() => {
     menu.querySelector("summary").focus();
   });
 
+  // The menu for light and dark.
+  document.querySelectorAll("[data-themes]").forEach((menu) => {
+    const themes = { auto: ["Auto", "Same as your browser"], light: ["Light", "Fresh paper"], dark: ["Dark", "For the night owls"] };
+    const draw = () => {
+      menu.querySelector("summary").replaceChildren(icon(Theme.choice()));
+      menu.querySelector(`input[value=${Theme.choice()}]`).checked = true;
+    };
+    menu.lastElementChild.append(...Object.entries(themes).map(([value, [name, about]], i) =>
+      el("label", { className: "option" }, el("input", { type: "radio", name: "theme", value }), tag(name, i + 2), el("small", {}, about), icon("check"))));
+    menu.onchange = (e) => Theme.set(e.target.value);
+    menu.lastElementChild.onclick = (e) => { if (e.target.matches("input") && e.detail) menu.open = false; };
+    addEventListener("theme", draw);
+    draw();
+  });
+
   document.querySelectorAll("[data-icon]").forEach((node) => node.prepend(icon(node.dataset.icon)));
   document.querySelectorAll("[data-sticker]").forEach((node) => node.prepend(sticker(node.dataset.sticker)));
   document.querySelectorAll("[data-face]").forEach((node) => node.append(face()));

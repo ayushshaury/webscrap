@@ -133,7 +133,7 @@ const Paper = (() => {
     drawings ||= new DOMParser().parseFromString(await (await fetch("brand.svg")).text(), "image/svg+xml");
     const plans = data.sections.map(plan), wide = plans.some((p) => p.wide), photos = await getPhotos(data, plans, report, lasting);
     const rows = data.sections.reduce((n, s) => n + s.rows.length, 0), number = rows.toLocaleString();
-    const how = { data: "from the page's background data", python: "by the Python backup", screen: "read from the screen, so check it for mistakes" }[data.method];
+    const how = { data: "from the page's background data", python: "by the Python backup", screen: "read from the screen, so check it for mistakes", image: "read from an image, so check it for mistakes" }[data.method];
     const host = isUrl(data.url) ? new URL(data.url).host.replace(/^www\./, "") : "";
     const count = (s) => (s.id === "text" ? plural(s.rows.length, "line", "lines") : plural(s.rows.length, "row", "rows"));
 
@@ -141,7 +141,7 @@ const Paper = (() => {
 <header class="p-top"><div class="p-word">${art("word")}</div><div class="p-pile">${["flower", "heart", "bolt"].map(sticker).join("")}</div></header>
 <div class="p-hero">
 <div class="p-me"><div class="p-legs">${art("leg")}${art("leg")}</div><p><b style="--n:${number.length}">${number}</b>${rows === 1 ? "row" : "rows"}</p>${FACE}<span class="p-star">${sticker("star")}</span></div>
-<div class="p-note"><i class="p-tape" style="--c:#8fd3ff"></i><h1>${safe(data.title || data.url)}</h1><p>${link(data.url, safe(cut(data.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""), 110)))}</p><p>${new Date(data.scrapedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}${how ? `, ${how}` : ""}</p></div>
+<div class="p-note"><i class="p-tape" style="--c:#8fd3ff"></i><h1>${safe(data.title || data.url)}</h1>${data.url ? `<p>${link(data.url, safe(cut(data.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""), 110)))}</p>` : ""}<p>${new Date(data.scrapedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}${how ? `, ${how}` : ""}</p></div>
 </div>
 ${plans.length > 1 ? `<nav class="p-inside"><span>What's inside</span>${plans.map(({ s }, i) => `<a href="#p${i}"${style(i)}>${safe(cut(s.title, 40))} <i>${s.rows.length.toLocaleString()}</i></a>`).join("")}</nav>` : ""}
 ${plans.map((p, i) => `<section class="p-part" id="p${i}"${style(i)}><div class="p-title"><h2 class="${OURS[p.s.id] || /^(Table|Data) \d+$/.test(p.s.title) ? "p-ours" : ""}">${safe(p.s.title)}</h2><span>${count(p.s)}</span></div>${p.as === "snaps" || p.as === "records" ? "" : `<div class="p-corner">${sticker(STICKERS[i % STICKERS.length])}</div>`}${shapes[p.as](p, photos, wide)}</section>`).join("\n")}

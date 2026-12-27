@@ -34,6 +34,11 @@ fieldset { border: 0; padding: 0; margin: 36px 0 0; min-width: 0; }
 fieldset:first-child { margin-top: 0; }
 legend { padding: 0; margin-bottom: 14px; font: 900 23px/1.2 var(--letters); }
 #own mark { --c: var(--sky); }
+#reader mark { --c: var(--orange); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)); gap: 0 10px; }
+.pair .cutout { gap: 8px; padding: 0 8px 2px; font-size: 16px; }
+.pair .icon { width: 22px; height: 22px; }
+.corner { display: flex; align-items: center; gap: 8px; }
 #reach mark { --c: var(--butter); }
 .backup mark { --c: var(--lilac); }
 
@@ -96,7 +101,7 @@ legend { padding: 0; margin-bottom: 14px; font: 900 23px/1.2 var(--letters); }
 .cutout .icon { width: 26px; height: 26px; }
 .cutout:hover:enabled .icon { animation: wag .5s var(--ease); }
 @keyframes wag { 30% { rotate: -18deg; } 65% { rotate: 14deg; } }
-.picking #types, .picking #reach, .picking .backup { display: none; }
+.picking #types, .picking #reader, .picking #reach, .picking .backup { display: none; }
 .picking #own { margin-top: 0; }
 
 /* ---------- how deep */
@@ -144,7 +149,7 @@ legend { padding: 0; margin-bottom: 14px; font: 900 23px/1.2 var(--letters); }
 #notes:empty { display: none; }
 #notes li { padding: 11px 15px 12px; border-radius: 4px 14px 5px 16px; background: var(--butter); color: var(--night); box-shadow: 0 1px 2px rgb(13 17 54 / .25), 0 5px 10px rgb(13 17 54 / .12); }
 #notes li:nth-child(odd) { rotate: -.7deg; }
-#grab { margin: 0 0 24px; }
+#grab, #words { margin: 0 0 24px; }
 #peek { padding: 0 6px 20px; clip-path: inset(0 -40px -40px); filter: var(--stuck); }
 .slip { padding: 24px 20px 38px; background: #fff; color: var(--night); font: 12.5px/1.55 "Cascadia Mono", Consolas, monospace; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / 16px 100%; animation: print 1.1s steps(18) both; }
 @keyframes print { from { translate: 0 -100%; } }

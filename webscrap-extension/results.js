@@ -39,9 +39,9 @@ function numberIn(value) {
   $("unit").textContent = rows === 1 ? "row" : "rows";
   $("title").textContent = data.title || data.url;
   $("source").append(
-    el("a", { href: data.url, target: "_blank", rel: "noreferrer" }, data.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 90)),
-    `, ${new Date(data.scrapedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`,
-    { data: ", from the page's background data", python: ", by the Python backup", screen: ", read from the screen" }[data.method] || "",
+    ...(data.url ? [el("a", { href: data.url, target: "_blank", rel: "noreferrer" }, data.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 90)), ", "] : []), // an image from the computer has no address
+    `${new Date(data.scrapedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`,
+    { data: ", from the page's background data", python: ", by the Python backup", screen: ", read from the screen", image: ", read from an image" }[data.method] || "",
   );
 
   let fading = 0;

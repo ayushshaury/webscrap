@@ -3,7 +3,7 @@
 @font-face { font-family: Scrappy; font-weight: 700; src: url(fonts/scrappy-bold.woff2); }
 @font-face { font-family: Scrappy; font-weight: 900; src: url(fonts/scrappy-black.woff2); }
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --pink: #ff9edb; --lime: #cdfb3e; --butter: #ffe14d; --sky: #8fd3ff; --lilac: #c3adff; --orange: #ff8f4a; --red: #ff5470; --blue: #2036f5; --night: #0d1136;
   --desk: #fff; --grid: #e9edff; --paper: #fff; --soft: #eff1ff; --line: #d3daff; --edge: #c2cbfa;
   --ink: #0d1136; --mute: #565d86;
@@ -16,8 +16,10 @@
   --ease: cubic-bezier(.2, .8, .2, 1);
   --spring: linear(0, .6 14%, 1.1 30%, 1.14 38%, .98 58%, 1.01 78%, 1);
 }
-@media screen and (prefers-color-scheme: dark) {
-  :root {
+/* theme.js decides between light and dark. Paper is always light. */
+@media screen {
+  :root[data-theme=dark] {
+    color-scheme: dark;
     --desk: #16131f; --grid: #252136; --paper: #231f32; --soft: #302a45; --line: #433c5e; --edge: #0b0911;
     --ink: #f6f3ff; --mute: #b5aecd;
     --go: #4a5dff; --go-edge: #2634bd; --go-text: #b9c1ff; --bad: #ff9dab;
@@ -61,6 +63,8 @@ mark { padding: 0 .24em .1em; margin: 0 .04em; rotate: -1.5deg; }
 .menu > summary .icon:last-child { width: 18px; height: 18px; transition: rotate .2s var(--ease); }
 .menu[open] > summary .icon:last-child { rotate: 180deg; }
 .menu > div { position: absolute; z-index: 20; top: calc(100% + 12px); right: 0; width: max-content; min-width: 236px; padding: 8px; background: var(--paper); border: 2px solid var(--line); border-radius: 24px 20px 26px 21px; box-shadow: var(--lift); animation: pop .28s var(--spring); transform-origin: 80% 0; }
+.theme > summary { padding: 0 8px 2px; }
+.menu.theme > summary .icon, .menu.theme[open] > summary .icon:last-child { width: 20px; height: 20px; rotate: none; }
 .menu.up > div { top: auto; bottom: calc(100% + 12px); right: auto; left: 0; transform-origin: 20% 100%; }
 .option { position: relative; display: grid; grid-template-columns: 1fr 24px; align-items: center; gap: 1px 14px; width: 100%; padding: 7px 10px 8px 12px; border: 0; border-radius: 15px; background: none; text-align: left; cursor: pointer; }
 .option:hover { background: var(--soft); }

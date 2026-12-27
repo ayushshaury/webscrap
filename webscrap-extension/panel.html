@@ -3,13 +3,17 @@
 <head>
 <meta charset="utf-8">
 <title>WebScrap</title>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="panel.css">
 </head>
 <body data-screen="setup">
 <header>
   <svg class="word" role="img" aria-label="WebScrap"><use href="brand.svg#word"/></svg>
-  <button type="button" class="button small" id="last" data-sticker="receipt" hidden>Last haul</button>
+  <div class="corner">
+    <button type="button" class="button small" id="last" data-sticker="receipt" hidden>Last haul</button>
+    <details class="menu theme" data-themes><summary class="button small" aria-label="Light or dark" title="Light or dark"></summary><div role="radiogroup" aria-label="Light or dark"></div></details>
+  </div>
 </header>
 
 <section class="card" id="card" data-mood="look">
@@ -46,7 +50,7 @@
     <div class="tile"><label><input type="checkbox" value="contacts"><span class="name">Contacts<output></output></span></label></div>
     <div class="tile wide"><label><input type="checkbox" value="details"><span class="name">Page details<small>Title, author, date and price</small></span></label></div>
     <div class="tile wide"><label><input type="checkbox" value="data"><span class="name">Background data<small>What the site downloads. Reloads the page.</small></span></label></div>
-    <div class="tile wide"><label><input type="checkbox" value="screen"><span class="name">Text in images<small>Needs the Python backup</small></span></label></div>
+    <div class="tile wide"><label><input type="checkbox" value="screen"><span class="name">Text in images<small>On the whole page. Needs the Python backup.</small></span></label></div>
   </fieldset>
 
   <fieldset id="own">
@@ -54,6 +58,16 @@
     <p class="hint">Click a product name, then its price, photo and so on. I'll grab the matching ones too, and each item becomes one row.</p>
     <div id="fields"></div>
     <button type="button" class="cutout" id="pick" data-icon="pick"><span>Snip from page</span></button>
+  </fieldset>
+
+  <fieldset id="reader">
+    <legend>Read the <mark>words</mark> in a pic</legend>
+    <p class="hint">Click an image on the page, choose a file, or paste one with Ctrl+V. Needs the Python backup.</p>
+    <div class="pair">
+      <button type="button" class="cutout" id="readPage" data-icon="pick"><span>Click an image</span></button>
+      <button type="button" class="cutout" id="readFile" data-icon="images"><span>Choose a file</span></button>
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
   </fieldset>
 
   <fieldset id="reach">
@@ -94,6 +108,7 @@
 <section id="done">
   <ul id="notes"></ul>
   <button type="button" class="cutout" id="grab" data-icon="images" hidden><span></span></button>
+  <button type="button" class="cutout" id="words" data-icon="copy" hidden><span>Copy the words</span></button>
   <div id="peek"></div>
 </section>
 
@@ -127,5 +142,6 @@
 <script src="images.js"></script>
 <script src="paper.js"></script>
 <script src="panel.js"></script>
+<script src="reader.js"></script>
 </body>
 </html>

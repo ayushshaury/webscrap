@@ -22,6 +22,7 @@ const OOPS = [
 
 let tab = null, host = "", fields = [], lists = [], listAt = 0, wanted = "";
 let running = false, stopping = false, picking = false, backupReady = false, touched = false;
+let choosing = false; // whether the next click on the page chooses an image to read
 let ours = false; // whether the open tab is the data page
 let seen = null; // what the last look at the page found
 let steps = [];
@@ -60,6 +61,7 @@ function greet() {
   if (screenNow() !== "setup") return;
   if (ours) return card({ mood: "happy", label: "That's your haul!", line: "Go back to a website to grab more." });
   if (!tab) return card({ mood: "sleep", label: "Wake me up with a website", line: "Open one to start. I can't scrape Chrome's own pages." });
+  if (choosing) return card({ mood: "look", label: "Click an image", line: "On the page, click the pic you want the words from. Esc to stop." });
   if (picking) return card({ mood: "look", number: fields.length || null, label: !fields.length ? "Click what you want" : fields.length === 1 ? "column snipped" : "columns snipped", line: fields.length ? "Click something else to add a column. Press Esc when you're done." : "On the page, click a name, a price or a photo." });
   if (!seen) return card({ mood: "look", label: "Scoping it out…", line: host });
   if (!seen.ok) return card({ mood: "sad", label: "Chrome won't let me in", line: backupReady ? "Press Scrape it to try the Python backup." : "Extensions aren't allowed to read this page." });
@@ -111,10 +113,10 @@ async function refresh() {
   const usable = /^(https?|file):/.test(now?.url || "");
   const before = host;
   ours = !!now?.url?.startsWith(chrome.runtime.getURL(""));
-  if (ours && screenNow() === "done") return; // the receipt stays next to the data that it belongs to
+  if (!usable && screenNow() === "done") return; // the receipt stays until there is a website to scrape
   tab = usable ? now : null;
   host = usable ? new URL(now.url).host || "This file" : "";
-  $("scrape").disabled = $("pick").disabled = $("useBackup").disabled = !usable;
+  $("scrape").disabled = $("pick").disabled = $("readPage").disabled = $("useBackup").disabled = !usable;
   if (host !== before || !usable) {
     show("setup");
     wanted = "";
@@ -238,6 +240,7 @@ function onReport(text, id, why) {
 }
 
 async function scrape(work, ids) {
+  $("words").hidden = true;
   await setPicking(false);
   running = true;
   stopping = false;
@@ -382,7 +385,7 @@ function receipt({ sections, title, url, scrapedAt, method }, rows, zip) {
     el("table", {}, el("thead", {}, head), el("tbody", {}, ...top.map((r) => row("td", chosen.map((c) => r[c.i]))))),
     el("dl", {}, ...sections.map((x) => line(x.title, x.id === "text" ? plural(x.rows.length, "line", "lines") : `${x.rows.length.toLocaleString()} × ${plural(x.columns.length, "column", "columns")}`)),
       ...(zip ? [line("In the ZIP", `${plural(zip.saved, "image", "images")}, ${UI.size(zip.bytes)}`)] : []),
-      total, line("Served by", { page: "the page itself", data: "background data", python: "the Python backup", screen: "words on screen" }[method])),
+      total, line("Served by", { page: "the page itself", data: "background data", python: "the Python backup", screen: "words on screen", image: "words in an image" }[method])),
     bars(title + url), el("p", { className: "bye" }, "Thanks 4 scraping ♥"));
 }
 // Just for looks: bars that are different for every page.

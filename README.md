@@ -110,7 +110,7 @@ i stop at the first plan that finds something. a and b work straight away. c and
 | ![contacts](docs/labels/contacts.svg) | the emails and phone numbers shown on the page |
 | ![page details](docs/labels/page-details.svg) | title, author, date and price |
 | ![background data](docs/labels/background-data.svg) | what the site loads behind the scenes |
-| ![text in images](docs/labels/text-in-images.svg) | the words inside pictures. needs the python backup, English only |
+| ![text in images](docs/labels/text-in-images.svg) | the words in every pic on the page. or in just one that you click, upload or paste. needs the python backup, English only |
 
 <br>
 
@@ -136,6 +136,10 @@ keep that folder, because Chrome runs me from it. i work in Microsoft Edge too: 
 4. hit **scrape it**, and stay on that tab until i'm done.
 
 going for a PDF? Chrome's print window opens. pick **Save as PDF** there.
+
+words stuck in a pic? go to **read the words in a pic**, then click an image on the page, choose a file or paste one. hit **copy the words** when i'm done.
+
+light or dark? i match your browser. change it with the button at the top right.
 
 <br>
 
@@ -194,6 +198,8 @@ plain JavaScript and Python, with nothing else to install. even my font is homem
 | [`capture.js`](webscrap-extension/capture.js) | keeps the data that a page downloads |
 | [`scraper.js`](webscrap-extension/scraper.js) | runs plan a to plan d, in order |
 | [`images.js`](webscrap-extension/images.js) | finds the pics, gets the real files and packs the ZIP |
+| [`reader.js`](webscrap-extension/reader.js) | sends one pic to the python backup and brings back its words |
+| [`theme.js`](webscrap-extension/theme.js) | light, dark, or same as your browser |
 | [`paper.js`](webscrap-extension/paper.js) and [`paper.css`](webscrap-extension/paper.css) | turn your data into a scrapbook, for PDF and HTML |
 | [`panel.js`](webscrap-extension/panel.js) and [`results.js`](webscrap-extension/results.js) | the side panel and the data page |
 | [`ui.css`](webscrap-extension/ui.css), [`brand.svg`](webscrap-extension/brand.svg) and [`fonts/`](webscrap-extension/fonts) | the paper, the stickers and my handwriting |
