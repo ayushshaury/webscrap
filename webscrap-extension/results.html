@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>WebScrap data</title>
+<style>
+  :root { color-scheme: light dark; --bg:#fff; --ink:#17231e; --mute:#5a6962; --line:#d5ddd9; --go:#0f7a54; }
+  @media screen and (prefers-color-scheme: dark) { :root { --bg:#17201c; --ink:#e8efeb; --mute:#9fb0a8; --line:#35433c; --go:#4cc997; } }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 system-ui, sans-serif; }
+  header { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #message { margin-right: auto; }
+  button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  button:hover { border-color: var(--go); }
+  button:focus-visible { outline: 2px solid var(--go); outline-offset: 2px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; overflow-wrap: anywhere; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0; }
+  h2 { font-size: 20px; margin: 32px 0 12px; }
+  a { color: var(--go); }
+  .src { color: var(--mute); margin: 4px 0; }
+  .li { margin: 4px 0 4px 12px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; min-width: 80px; }
+  pre { white-space: pre-wrap; }
+  @media print {
+    header { display: none; }
+    main { max-width: none; padding: 0; }
+    .scroll { overflow: visible; }
+    table { font-size: 11px; }
+    th, td { min-width: 0; padding: 4px 6px; }
+    tr { break-inside: avoid; }
+    h2, h3, h4 { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span id="message" role="status">Save as</span>
+  <button data-format="csv">CSV</button>
+  <button data-format="xlsx">Excel</button>
+  <button data-format="pdf">PDF</button>
+  <button data-format="md">Markdown</button>
+  <button data-format="json">JSON</button>
+  <button data-format="txt">Text</button>
+  <button data-format="html">HTML</button>
+</header>
+<main id="out"></main>
+<script src="formats.js"></script>
+<script src="store.js"></script>
+<script src="results.js"></script>
+</body>
+</html>

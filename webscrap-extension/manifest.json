@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "WebScrap",
+  "version": "2.0.0",
+  "description": "Collect the data you choose from any page you can open, and save it as CSV, Excel, PDF, Markdown, JSON, text or HTML.",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAr10QboEZ1Q1eBUuxU8sE2yas2ElOvCFpBKo70G5jVZqsoNh09w+NXQQGYFugQZqPm9+sMlRmN5oOyiRFmRUu5TnZC/LUTQNMZpCNTa4W+tpoaPq76T5DlBZNFBgj1bhFmYXGVmG/VhBwVwAbKAo7DJJIXOmFmGyGCabKViut+I4YUKflBOGpxmdsC8mx6BVOT7k2qne8b1xjT3vi/99mUdrGoYlil3xDAmLsgSXBYhs5S182s00MgvDyEwrpQh/JF3VzRL7+R20YSnb4FgoGv5mbpM3lZsYARte8c2v2keV88/0Y0jiSsxz4kW78htCy7jeCuCXw5X2LS9ZYH3UABwIDAQAB",
+  "permissions": ["scripting", "storage", "downloads", "sidePanel", "nativeMessaging"],
+  "host_permissions": ["<all_urls>"],
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "Open WebScrap" },
+  "side_panel": { "default_path": "panel.html" },
+  "background": { "service_worker": "background.js" }
+}
