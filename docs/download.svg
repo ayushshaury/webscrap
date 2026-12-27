@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="272" height="60" viewBox="0 0 272 60" role="img" aria-label="Download WebScrap">
+<path fill="#2036f5" d="M0 22C0 8 8 1 22 1L250 0C264 0 271 8 271 21L272 38C272 52 264 59 250 59L23 60C9 60 1 52 1 39Z"/>
+<path d="M38 20v14M31.500 28l6.500 6.500 6.500-6.500M29 41h18" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="61" y="37" fill="#fff" font-family="'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="19.500" font-weight="600">Download WebScrap</text>
+</svg>

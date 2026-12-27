@@ -3,73 +3,111 @@
 <head>
 <meta charset="utf-8">
 <title>WebScrap</title>
+<link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="panel.css">
 </head>
-<body>
+<body data-screen="setup">
 <header>
-  <h1>WebScrap</h1>
-  <p id="site"></p>
+  <svg class="word" role="img" aria-label="WebScrap"><use href="brand.svg#word"/></svg>
+  <button type="button" class="button bare" id="last" data-icon="tables" hidden>Last data</button>
 </header>
+
+<section class="card" id="card" data-mood="look">
+  <div>
+    <div class="number" id="number"></div>
+    <h1 id="label">Looking at the page…</h1>
+    <p id="line"></p>
+  </div>
+  <div class="who" data-face></div>
+  <div id="bar" hidden><i></i></div>
+</section>
 
 <form id="form">
   <fieldset id="types">
     <legend>What to collect</legend>
-    <label class="row"><input type="checkbox" value="items"><span>Items<small>Products, posts, results and other lists</small></span><output></output></label>
-    <div id="list" hidden>
-      <p id="sample"></p>
-      <button type="button" id="show">Show on page</button>
-      <button type="button" id="other">Try another list</button>
+    <div class="tile wide" id="items">
+      <label><input type="checkbox" value="items"><span class="name">Items<small>Products, posts, results and other lists</small></span><output></output></label>
+      <div id="list" hidden>
+        <p id="sample"></p>
+        <button type="button" class="button bare" id="show" data-icon="show">Show on page</button>
+        <button type="button" class="button bare" id="other" data-icon="swap">Try another list</button>
+      </div>
     </div>
-    <label class="row"><input type="checkbox" value="tables"><span>Tables</span><output></output></label>
-    <label class="row"><input type="checkbox" value="text"><span>Page text</span><output></output></label>
-    <label class="row"><input type="checkbox" value="headings"><span>Headings</span><output></output></label>
-    <label class="row"><input type="checkbox" value="links"><span>Links</span><output></output></label>
-    <label class="row"><input type="checkbox" value="images"><span>Image links</span><output></output></label>
-    <label class="row"><input type="checkbox" value="contacts"><span>Emails and phones</span><output></output></label>
-    <label class="row"><input type="checkbox" value="details"><span>Page details<small>Title, author, date, price</small></span></label>
-    <label class="row"><input type="checkbox" value="data"><span>Background data<small>What the site downloads. Reloads the page.</small></span></label>
-    <label class="row"><input type="checkbox" value="screen"><span>Text in images<small>Needs the Python backup</small></span></label>
+    <div class="tile"><label><input type="checkbox" value="tables"><span class="name">Tables<output></output></span></label></div>
+    <div class="tile"><label><input type="checkbox" value="text"><span class="name">Page text<output></output></span></label></div>
+    <div class="tile"><label><input type="checkbox" value="headings"><span class="name">Headings<output></output></span></label></div>
+    <div class="tile"><label><input type="checkbox" value="links"><span class="name">Links<output></output></span></label></div>
+    <div class="tile"><label><input type="checkbox" value="images"><span class="name">Image links<output></output></span></label></div>
+    <div class="tile"><label><input type="checkbox" value="contacts"><span class="name">Emails, phones<output></output></span></label></div>
+    <div class="tile wide"><label><input type="checkbox" value="details"><span class="name">Page details<small>Title, author, date and price</small></span></label></div>
+    <div class="tile wide"><label><input type="checkbox" value="data"><span class="name">Background data<small>What the site downloads. Reloads the page.</small></span></label></div>
+    <div class="tile wide"><label><input type="checkbox" value="screen"><span class="name">Text in images<small>Needs the Python backup</small></span></label></div>
   </fieldset>
 
   <fieldset>
     <legend>Pick exact data</legend>
     <p class="hint">Click a product name, then its price, photo and so on. Similar items are picked too, and each becomes one row.</p>
     <div id="fields"></div>
-    <button type="button" id="pick">Pick from page</button>
+    <button type="button" class="button" id="pick" data-icon="pick"><span>Pick from page</span></button>
   </fieldset>
 
   <fieldset id="reach">
     <legend>How much</legend>
-    <label class="row"><input type="radio" name="reach" value="page"><span>The whole page<small>Scrolls down and presses "Load more"</small></span></label>
-    <label class="row"><input type="radio" name="reach" value="now"><span>Only what has loaded so far</span></label>
-    <label class="row"><input type="radio" name="reach" value="pages"><span>The next pages too, up to <input type="number" id="maxPages" min="2" max="500" value="10" aria-label="Most pages to read"> pages</span></label>
-  </fieldset>
-
-  <fieldset id="formats">
-    <legend>Save as</legend>
-    <div class="chips">
-      <label><input type="radio" name="format" value="csv">CSV</label>
-      <label><input type="radio" name="format" value="xlsx">Excel</label>
-      <label><input type="radio" name="format" value="pdf">PDF</label>
-      <label><input type="radio" name="format" value="md">Markdown</label>
-      <label><input type="radio" name="format" value="json">JSON</label>
-      <label><input type="radio" name="format" value="txt">Text</label>
-      <label><input type="radio" name="format" value="html">HTML</label>
+    <div class="switch">
+      <label><input type="radio" name="reach" value="page">Whole page</label>
+      <label><input type="radio" name="reach" value="now">Loaded part</label>
+      <label><input type="radio" name="reach" value="pages">Next pages</label>
+    </div>
+    <p class="hint" data-for="page">Scrolls to the end and presses "Load more".</p>
+    <p class="hint" data-for="now">Takes only what has loaded so far.</p>
+    <div class="hint pages" data-for="pages">
+      <span>Follows the Next button, up to</span>
+      <span class="stepper">
+        <button type="button" id="fewer" data-icon="minus" aria-label="Fewer pages"></button>
+        <input type="number" id="maxPages" min="2" max="500" value="10" aria-label="Most pages to read">
+        <button type="button" id="more" data-icon="plus" aria-label="More pages"></button>
+      </span>
+      <span>pages</span>
     </div>
   </fieldset>
 
-  <fieldset>
+  <fieldset class="backup">
     <legend>Python backup</legend>
     <p class="hint" id="backup">Checking…</p>
-    <button type="button" id="useBackup" hidden>Use it for this page</button>
-    <button type="button" id="recheck" hidden>Check again</button>
+    <button type="button" class="button" id="useBackup" hidden>Use it for this page</button>
+    <button type="button" class="button" id="recheck" hidden>Check again</button>
   </fieldset>
 </form>
 
+<section id="run">
+  <ol id="steps"></ol>
+  <p class="hint" id="tip">Keep the page's tab in front until this finishes.</p>
+</section>
+
+<section id="done">
+  <ul id="notes"></ul>
+  <div id="peek"></div>
+</section>
+
 <footer>
-  <div id="status" role="status"></div>
-  <button type="button" id="view" hidden>View data</button>
-  <button type="button" id="scrape">Scrape</button>
+  <p id="notice" hidden></p>
+  <div class="actions setup">
+    <details class="menu up" id="formats">
+      <summary class="button"><span><small>Save as</small><b id="format">CSV</b></span></summary>
+      <div role="radiogroup" aria-label="Save as"></div>
+    </details>
+    <button type="button" class="button main" id="scrape">Scrape</button>
+  </div>
+  <div class="actions run"><button type="button" class="button" id="stop">Stop and keep what's found</button></div>
+  <div class="actions done">
+    <button type="button" class="button" data-back>New scrape</button>
+    <button type="button" class="button main" id="view" data-icon="tables">Open data</button>
+  </div>
+  <div class="actions failed">
+    <button type="button" class="button" data-back>Back</button>
+    <button type="button" class="button main" id="retry">Try again</button>
+  </div>
+  <div id="status" class="unseen" role="status"></div>
 </footer>
 
 <script src="engine.js"></script>
@@ -77,6 +115,7 @@
 <script src="store.js"></script>
 <script src="helper.js"></script>
 <script src="scraper.js"></script>
+<script src="ui.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>

@@ -4,50 +4,78 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>WebScrap data</title>
-<style>
-  :root { color-scheme: light dark; --bg:#fff; --ink:#17231e; --mute:#5a6962; --line:#d5ddd9; --go:#0f7a54; }
-  @media screen and (prefers-color-scheme: dark) { :root { --bg:#17201c; --ink:#e8efeb; --mute:#9fb0a8; --line:#35433c; --go:#4cc997; } }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 system-ui, sans-serif; }
-  header { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  #message { margin-right: auto; }
-  button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
-  button:hover { border-color: var(--go); }
-  button:focus-visible { outline: 2px solid var(--go); outline-offset: 2px; }
-  main { max-width: 1100px; margin: 0 auto; padding: 24px; overflow-wrap: anywhere; }
-  h1 { font-size: 26px; line-height: 1.25; margin: 0; }
-  h2 { font-size: 20px; margin: 32px 0 12px; }
-  a { color: var(--go); }
-  .src { color: var(--mute); margin: 4px 0; }
-  .li { margin: 4px 0 4px 12px; }
-  .scroll { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; font-size: 14px; }
-  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; min-width: 80px; }
-  pre { white-space: pre-wrap; }
-  @media print {
-    header { display: none; }
-    main { max-width: none; padding: 0; }
-    .scroll { overflow: visible; }
-    table { font-size: 11px; }
-    th, td { min-width: 0; padding: 4px 6px; }
-    tr { break-inside: avoid; }
-    h2, h3, h4 { break-after: avoid; }
-  }
-</style>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="results.css">
 </head>
-<body>
+<body data-state="loading">
 <header>
-  <span id="message" role="status">Save as</span>
-  <button data-format="csv">CSV</button>
-  <button data-format="xlsx">Excel</button>
-  <button data-format="pdf">PDF</button>
-  <button data-format="md">Markdown</button>
-  <button data-format="json">JSON</button>
-  <button data-format="txt">Text</button>
-  <button data-format="html">HTML</button>
+  <svg class="mark" aria-hidden="true"><use href="brand.svg#mark"/></svg>
+  <svg class="word" role="img" aria-label="WebScrap"><use href="brand.svg#word"/></svg>
+  <div class="tools">
+    <details class="menu" id="copy">
+      <summary class="button" data-icon="copy"><span>Copy</span></summary>
+      <div>
+        <button type="button" class="option" data-copy="cells"><b>For Excel or Sheets</b><small>Paste it straight into cells</small></button>
+        <button type="button" class="option" data-copy="md"><b>Markdown</b><small>For notes and AI chats</small></button>
+        <button type="button" class="option" data-copy="json"><b>JSON</b><small>For code</small></button>
+      </div>
+    </details>
+    <div class="split">
+      <button type="button" class="button main" id="save" data-icon="save"><span></span></button>
+      <details class="menu" id="formats">
+        <summary class="button main" aria-label="Choose another file type"></summary>
+        <div></div>
+      </details>
+    </div>
+  </div>
 </header>
-<main id="out"></main>
+
+<main>
+  <section class="card" id="card" data-mood="wink">
+    <div class="number" id="number"></div>
+    <div>
+      <h1 id="title"></h1>
+      <p id="source"></p>
+    </div>
+    <div class="who" data-face></div>
+  </section>
+
+  <div id="tabs" role="tablist" aria-label="Kinds of data" hidden></div>
+
+  <div id="toolbar">
+    <label id="find" data-icon="search"><input type="search" id="query" placeholder="Search these rows" aria-label="Search these rows"><kbd>/</kbd></label>
+    <p id="count" role="status"></p>
+    <button type="button" class="button bare" id="reset" hidden>Show everything</button>
+    <div class="layout" id="layout" role="group" aria-label="Layout">
+      <button type="button" data-layout="table" data-icon="tables" aria-label="Table" title="Table"></button>
+      <button type="button" data-layout="cards" data-icon="cards" aria-label="Cards" title="Cards"></button>
+    </div>
+    <details class="menu" id="columns">
+      <summary class="button" data-icon="columns"><span>Columns</span></summary>
+      <div></div>
+    </details>
+  </div>
+
+  <div id="view" tabindex="-1"></div>
+</main>
+
+<dialog id="row" aria-labelledby="rowTitle">
+  <header>
+    <h2 id="rowTitle"></h2>
+    <button type="button" class="button" id="previous" data-icon="left" aria-label="Previous row"></button>
+    <button type="button" class="button" id="next" autofocus data-icon="right" aria-label="Next row"></button>
+    <button type="button" class="button" id="close" data-icon="close" aria-label="Close"></button>
+  </header>
+  <dl id="rowFields"></dl>
+</dialog>
+
+<div id="toast" role="status"></div>
+<div id="print"></div>
+
 <script src="formats.js"></script>
 <script src="store.js"></script>
+<script src="ui.js"></script>
 <script src="results.js"></script>
 </body>
 </html>

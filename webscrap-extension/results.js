@@ -1,31 +1,290 @@
-const message = document.getElementById("message");
-const buttons = document.querySelectorAll("button[data-format]");
-const PREVIEW = 300; // rows per section, so that big results still open quickly
+// The data page: look through the latest result, narrow it down, then copy or save exactly what is shown.
+const $ = (id) => document.getElementById(id);
+const { el, icon, plural } = UI;
+const CHUNK = 100; // rows drawn at a time, so that big results open quickly
+
+const isUrl = (v) => /^https?:\/\/\S+$/.test(v);
+const filled = (s, c) => s.rows.map((r) => r[c]).filter(Boolean);
+
+// "£1,204.50" is 1204.5, and "1.204,50 €" is too.
+function numberIn(value) {
+  let s = (value.match(/-?\d[\d.,\s\u00a0]*/)?.[0] || "").replace(/[\s\u00a0]+/g, "").replace(/[.,]+$/, "");
+  const dot = s.lastIndexOf("."), comma = s.lastIndexOf(",");
+  if (dot >= 0 && comma >= 0) s = dot > comma ? s.replaceAll(",", "") : s.replaceAll(".", "").replace(",", ".");
+  else if (comma >= 0) s = /^-?\d{1,3}(,\d{2,3})*,\d{3}$/.test(s) ? s.replaceAll(",", "") : s.replace(",", ".");
+  return parseFloat(s);
+}
+function kindOf(s, c) {
+  const some = filled(s, c).slice(0, 200);
+  if (!some.length) return "text";
+  if (some.every(isUrl)) return /\b(image|photo|picture|thumb|logo|cover)/i.test(s.columns[c]) || some.filter((v) => /\.(png|jpe?g|gif|webp|avif|svg)([?#]|$)/i.test(v)).length > some.length / 2 ? "image" : "link";
+  // Numbers may have a currency or a unit, but the same one throughout. "3 hours ago" and "2 days ago" are not numbers.
+  const units = new Set(some.map((v) => v.replace(/[\d.,\s\u00a0-]+/g, "")));
+  return units.size <= 2 && some.every((v) => v.length < 40 && /^[^\d\n]{0,6}-?[\d.,\s\u00a0]+[^\d\n]{0,14}$/.test(v)) ? "number" : "text";
+}
 
 (async () => {
-  const data = await Store.load();
+  const data = await Store.load().catch(() => null);
+  const { prefs = {} } = await chrome.storage.local.get("prefs");
   if (!data) {
-    message.textContent = "Nothing saved yet. Scrape a page first.";
-    buttons.forEach((b) => (b.disabled = true));
+    document.body.dataset.state = "empty";
+    $("card").dataset.mood = "sleep";
+    $("title").textContent = "Nothing here yet";
+    $("source").textContent = "Open a website, click the WebScrap icon and press Scrape.";
     return;
   }
-  const out = document.getElementById("out");
-  const show = (limit) => { out.innerHTML = Formats.body(data, limit); }; // Formats.body escapes all page text.
-  document.title = Formats.base(data); // Chrome suggests this as the PDF's file name.
-  show(PREVIEW);
 
-  const print = () => {
-    message.textContent = 'Choose "Save as PDF" in the print window.';
-    show(Infinity);
-    addEventListener("afterprint", () => show(PREVIEW), { once: true });
-    window.print();
-  };
-  buttons.forEach((b) => {
-    b.onclick = async () => {
-      if (b.dataset.format === "pdf") return print();
-      try { message.textContent = `Saved ${await Store.download(data, b.dataset.format)}`; } catch (e) { message.textContent = `Couldn't save the file: ${e.message}`; }
+  const parts = data.sections.map((s) => ({ s, kinds: s.columns.map((_, c) => kindOf(s, c)), query: "", sort: null, hidden: new Set(), layout: "table", words: [] }));
+  let at = 0, format = prefs.format || "csv", order = [], opened = 0;
+  const now = () => parts[at];
+  const isText = (p) => p.s.id === "text";
+
+  document.title = Formats.base(data); // Chrome suggests this as the PDF's file name.
+  document.body.dataset.state = "ready";
+  const rows = data.sections.reduce((n, s) => n + s.rows.length, 0);
+  UI.roll($("number"), rows);
+  $("title").textContent = `${rows === 1 ? "row" : "rows"} from ${data.title || data.url}`;
+  $("source").append(
+    el("a", { href: data.url, target: "_blank", rel: "noreferrer" }, data.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 90)),
+    `, ${new Date(data.scrapedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`,
+    { data: ", from the page's background data", python: ", by the Python backup", screen: ", read from the screen" }[data.method] || "",
+  );
+
+  let fading = 0;
+  function toast(text) {
+    clearTimeout(fading);
+    $("toast").textContent = text;
+    $("toast").classList.remove("gone");
+    fading = setTimeout(() => $("toast").classList.add("gone"), 3500);
+  }
+
+  // ---------- which rows and columns are shown
+
+  function rowsOf(p) {
+    const { rows } = p.s;
+    let list = rows.map((_, i) => i);
+    const words = p.query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length) list = list.filter((i) => { p.words[i] ??= rows[i].join("\n").toLowerCase(); return words.every((w) => p.words[i].includes(w)); });
+    if (p.sort) {
+      const { c, down } = p.sort, value = p.kinds[c] === "number" ? (i) => numberIn(rows[i][c]) : (i) => rows[i][c];
+      const compare = p.kinds[c] === "number" ? (a, b) => a - b : new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
+      const [full, empty] = [list.filter((i) => rows[i][c]), list.filter((i) => !rows[i][c])]; // empty cells stay at the end either way
+      list = [...full.map((i) => [i, value(i)]).sort((a, b) => compare(a[1], b[1]) * (down ? -1 : 1)).map(([i]) => i), ...empty];
+    }
+    return list;
+  }
+  const columnsOf = (p) => p.s.columns.map((_, c) => c).filter((c) => !p.hidden.has(c));
+  const shown = (p) => { const cols = columnsOf(p); return { ...p.s, columns: cols.map((c) => p.s.columns[c]), rows: rowsOf(p).map((i) => cols.map((c) => p.s.rows[i][c])) }; };
+  const everythingShown = () => ({ ...data, sections: parts.map(shown).filter((s) => s.rows.length && s.columns.length) });
+
+  // ---------- drawing
+
+  const short = (url) => { try { const u = new URL(url); return decodeURI(u.host.replace(/^www\./, "") + u.pathname.replace(/\/$/, "") + u.search); } catch { return url; } };
+  const link = (url, ...inside) => el("a", { href: url, target: "_blank", rel: "noreferrer", title: url }, ...inside);
+  function picture(url, onFail) {
+    const img = el("img", { alt: "", loading: "lazy", decoding: "async", referrerPolicy: "no-referrer" });
+    img.onerror = () => onFail(img);
+    img.src = url;
+    return img;
+  }
+  function cell(p, i, c) {
+    const value = p.s.rows[i][c];
+    if (!value) return "";
+    if (p.kinds[c] === "image") return link(value, picture(value, (img) => img.replaceWith(short(value))));
+    if (isUrl(value)) return link(value, short(value));
+    return p.kinds[c] === "number" ? value : el("span", { className: "clamp" }, value);
+  }
+  // Draws more rows each time the end comes into view.
+  let watcher = null;
+  function inChunks(holder, make) {
+    let drawn = 0;
+    const end = el("div");
+    const more = () => {
+      holder.append(...order.slice(drawn, drawn + CHUNK).map((i, n) => make(i, drawn + n)));
+      drawn += CHUNK;
+      mark();
+      if (drawn >= order.length) { watcher?.disconnect(); end.remove(); }
     };
-  });
+    $("view").append(end);
+    watcher = new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && more(), { root: $("view"), rootMargin: "800px" });
+    more();
+    if (drawn < order.length) watcher.observe(end);
+  }
+  // Colours the words that were searched for, without changing the page.
+  function mark() {
+    if (!CSS.highlights) return;
+    const words = now().query.toLowerCase().split(/\s+/).filter(Boolean), found = new Highlight();
+    const walk = words.length ? document.createTreeWalker($("view"), NodeFilter.SHOW_TEXT) : null;
+    while (walk?.nextNode() && found.size < 3000) {
+      const node = walk.currentNode, text = node.data.toLowerCase();
+      if (text.length !== node.data.length || node.parentElement.closest("th, .n")) continue;
+      for (const w of words) for (let from = text.indexOf(w); from >= 0; from = text.indexOf(w, from + w.length)) {
+        const range = new Range();
+        range.setStart(node, from);
+        range.setEnd(node, from + w.length);
+        found.add(range);
+      }
+    }
+    CSS.highlights.set("found", found);
+  }
+
+  function drawTable(p) {
+    const cols = columnsOf(p);
+    const head = el("tr", {}, el("th", { className: "n" }, el("span", { className: "unseen" }, "Row")), ...cols.map((c) => {
+      const sorted = p.sort?.c === c;
+      const th = el("th", { scope: "col", className: p.kinds[c] === "number" ? "number-cell" : "" }, el("button", { type: "button", title: "Sort", onclick: () => {
+        p.sort = !sorted ? { c, down: false } : !p.sort.down ? { c, down: true } : null;
+        draw();
+        $("view").querySelectorAll("th button")[cols.indexOf(c)]?.focus();
+      } }, p.s.columns[c], icon("down")));
+      if (sorted) th.ariaSort = p.sort.down ? "descending" : "ascending";
+      return th;
+    }), el("td", { className: "rest" })); // takes the space that is left, so that columns stay close together
+    const body = el("tbody");
+    $("view").append(el("table", { className: cols.some((c) => p.kinds[c] === "image") ? "photos" : "" }, el("thead", {}, head), body));
+    inChunks(body, (i, place) => el("tr", { onclick: (e) => { if (!e.target.closest("a, button") && getSelection().isCollapsed) openRow(place); } },
+      el("td", { className: "n" }, el("button", { type: "button", ariaLabel: `Open row ${i + 1}`, onclick: () => openRow(place) }, (i + 1).toLocaleString())),
+      ...cols.map((c) => el("td", { className: p.kinds[c] === "number" ? "number-cell" : "" }, cell(p, i, c))), el("td", { className: "rest" })));
+  }
+  function drawCards(p) {
+    const cols = columnsOf(p), image = cols.find((c) => p.kinds[c] === "image");
+    const words = cols.filter((c) => p.kinds[c] !== "image" && p.kinds[c] !== "link");
+    const holder = el("div", { className: "cards" });
+    $("view").append(holder);
+    inChunks(holder, (i, place) => {
+      const values = words.map((c) => p.s.rows[i][c]).filter(Boolean), photo = image !== undefined && p.s.rows[i][image];
+      return el("button", { type: "button", onclick: () => openRow(place) }, el("figure", {}, photo ? picture(photo, (img) => img.remove()) : null),
+        el("b", {}, values[0] || `Row ${i + 1}`), ...values.slice(1, 4).map((v) => el("p", {}, v)));
+    });
+  }
+  function drawText(p) {
+    // Formats.body escapes all page text. Its first two parts are the title and address, which the card already shows.
+    const page = el("div", { innerHTML: Formats.body({ ...data, sections: [{ ...p.s, rows: order.map((i) => p.s.rows[i]) }] }) });
+    page.querySelector("section > h2").remove();
+    $("view").append(el("article", { className: "read" }, ...page.querySelector("section").childNodes));
+    mark();
+  }
+
+  function draw() {
+    const p = now(), total = p.s.rows.length, cols = columnsOf(p);
+    order = rowsOf(p);
+    watcher?.disconnect();
+    $("view").replaceChildren();
+    $("view").scrollTo(0, 0);
+    $("view").classList.toggle("free", isText(p) || (p.layout === "cards" && order.length > 0));
+    const fewer = order.length < total || p.hidden.size > 0;
+    $("count").textContent = (order.length < total ? `${order.length.toLocaleString()} of ${plural(total, "row", "rows")}` : plural(total, "row", "rows")) +
+      (p.hidden.size ? `, ${cols.length} of ${plural(p.s.columns.length, "column", "columns")}` : "") + (fewer ? ". Files will hold only these." : "");
+    $("reset").hidden = !fewer && !p.sort;
+    $("columns").hidden = isText(p);
+    $("layout").hidden = isText(p) || !p.kinds.includes("image");
+    $("layout").querySelectorAll("button").forEach((b) => { b.ariaPressed = String(b.dataset.layout === p.layout); });
+    if (!order.length) {
+      const clear = el("button", { type: "button", className: "button", onclick: () => { $("query").value = p.query = ""; draw(); $("query").focus(); } }, "Clear the search");
+      $("view").append(el("div", { className: "nothing" }, el("p", {}, `No rows contain "${p.query}".`), clear));
+    } else if (isText(p)) drawText(p);
+    else if (p.layout === "cards" && !$("layout").hidden) drawCards(p);
+    else drawTable(p);
+  }
+  function drawColumns() {
+    const p = now();
+    $("columns").lastElementChild.replaceChildren(...p.s.columns.map((name, c) => {
+      const box = el("input", { type: "checkbox", checked: !p.hidden.has(c) });
+      box.onchange = () => {
+        if (!box.checked && columnsOf(p).length === 1) { box.checked = true; toast("Keep at least one column."); return; }
+        box.checked ? p.hidden.delete(c) : p.hidden.add(c);
+        draw();
+      };
+      return el("label", { className: "option" }, box, el("b", {}, name || `Column ${c + 1}`), icon("check"));
+    }));
+  }
+  function open(i) {
+    at = i;
+    $("query").value = now().query;
+    $("tabs").querySelectorAll("button").forEach((b, n) => { b.ariaSelected = String(n === i); b.tabIndex = n === i ? 0 : -1; });
+    drawColumns();
+    draw();
+  }
+
+  // ---------- one row
+
+  function openRow(place) {
+    const p = now(), i = order[place];
+    opened = place;
+    $("rowTitle").textContent = `Row ${(i + 1).toLocaleString()}`;
+    $("previous").disabled = place === 0;
+    $("next").disabled = place === order.length - 1;
+    $("rowFields").replaceChildren(...columnsOf(p).filter((c) => p.s.rows[i][c]).flatMap((c) => {
+      const value = p.s.rows[i][c];
+      return [el("dt", {}, p.s.columns[c]), el("dd", {}, p.kinds[c] === "image" ? picture(value, (img) => img.remove()) : null, isUrl(value) ? link(value, value) : value)];
+    }));
+    $("rowFields").scrollTo(0, 0);
+    if (!$("row").open) $("row").showModal();
+  }
+  $("previous").onclick = () => openRow(opened - 1);
+  $("next").onclick = () => openRow(opened + 1);
+  $("close").onclick = () => $("row").close();
+  $("row").onclick = (e) => { if (e.target === $("row")) $("row").close(); };
+  $("row").onkeydown = (e) => {
+    if (e.key === "ArrowLeft" && opened > 0) openRow(opened - 1);
+    if (e.key === "ArrowRight" && opened < order.length - 1) openRow(opened + 1);
+  };
+
+  // ---------- saving and copying
+
+  function print() {
+    toast('Choose "Save as PDF" in the print window.');
+    $("print").innerHTML = Formats.body(everythingShown()); // Formats.body escapes all page text.
+    addEventListener("afterprint", () => $("print").replaceChildren(), { once: true });
+    window.print();
+  }
+  async function save(type) {
+    format = type;
+    $("save").lastElementChild.textContent = `Download ${UI.FORMATS[type][0]}`;
+    $("formats").open = false;
+    const result = everythingShown();
+    if (!result.sections.length) return toast("There are no rows to save. Clear the search first.");
+    if (type === "pdf") return print();
+    try { toast(`Saved ${await Store.download(result, type)}`); } catch (e) { toast(`Couldn't save the file: ${e.message}`); }
+  }
+  async function copy(type) {
+    $("copy").open = false;
+    const part = shown(now());
+    if (!part.rows.length) return toast("There are no rows to copy.");
+    // Text starting with = @ + - could run as a formula when pasted into a sheet, so it gets a leading quote.
+    const safe = (v) => { const s = String(v).replace(/\s*[\t\r\n]+\s*/g, " "); return /^[=@]/.test(s) || (/^[+-]/.test(s) && !/^[+-][\d\s().,%-]+$/.test(s)) ? `'${s}` : s; };
+    const text = type === "cells" ? [part.columns, ...part.rows].map((r) => r.map(safe).join("\t")).join("\n") : Formats.files({ ...data, sections: [part] }, type)[0].text;
+    try { await navigator.clipboard.writeText(text); toast(`Copied ${plural(part.rows.length, "row", "rows")}`); } catch { toast("Chrome didn't allow copying. Click the page and try again."); }
+  }
+
+  // ---------- controls
+
+  if (parts.length > 1) {
+    $("tabs").hidden = false;
+    $("tabs").append(...parts.map(({ s }, i) => el("button", { type: "button", role: "tab", title: s.title, onclick: () => open(i) }, s.title, el("span", {}, ` ${s.rows.length.toLocaleString()}`))));
+    $("tabs").onkeydown = (e) => {
+      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: parts.length - 1 }[e.key];
+      if (to === undefined || !parts[to]) return;
+      e.preventDefault();
+      open(to);
+      $("tabs").children[to].focus();
+      $("tabs").children[to].scrollIntoView({ inline: "nearest", block: "nearest" });
+    };
+  }
+  let typing = 0;
+  $("query").oninput = () => { clearTimeout(typing); typing = setTimeout(() => { now().query = $("query").value.trim(); draw(); }, 120); };
+  addEventListener("keydown", (e) => { if (e.key === "/" && !e.target.matches("input, textarea, select") && !$("row").open) { e.preventDefault(); $("query").focus(); } });
+  $("reset").onclick = () => { Object.assign(now(), { query: "", sort: null }); now().hidden.clear(); $("query").value = ""; drawColumns(); draw(); };
+  $("layout").onclick = (e) => { const to = e.target.closest("button")?.dataset.layout; if (to) { now().layout = to; draw(); } };
+  $("copy").querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copy(b.dataset.copy)));
+  $("copy").querySelector("summary").append(icon("down"));
+  $("columns").querySelector("summary").append(icon("down"));
+  $("formats").querySelector("summary").append(icon("down"));
+  $("formats").lastElementChild.append(...Object.entries(UI.FORMATS).map(([value, [name, about]]) => el("button", { type: "button", className: "option", onclick: () => save(value) }, el("b", {}, name), el("small", {}, about))));
+  $("save").lastElementChild.textContent = `Download ${UI.FORMATS[format][0]}`;
+  $("save").onclick = () => save(format);
+  open(0);
+
   // Print once when opened for a PDF, not again on reload.
   if (new URLSearchParams(location.search).has("print") && !sessionStorage.printed) {
     sessionStorage.printed = "1";

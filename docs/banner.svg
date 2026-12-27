@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 384" role="img" aria-label="WebScrap">
+<style>
+/* It winks by default. With motion allowed, it looks around first. */
+.open { opacity: 0; animation: open 7s step-end infinite }
+.shut { animation: shut 7s step-end infinite }
+.first { animation: blink 7s infinite; transform-origin: 43px 50px }
+.look { animation: look 7s cubic-bezier(.2, .8, .2, 1) infinite }
+@keyframes open { 0% { opacity: 0 } 22% { opacity: 1 } 82% { opacity: 0 } }
+@keyframes shut { 0% { opacity: 1 } 22% { opacity: 0 } 82% { opacity: 1 } }
+@keyframes blink { 0%, 24%, 28%, 100% { transform: scaleY(1) } 26% { transform: scaleY(.12) } }
+@keyframes look { 0%, 28% { transform: translate(0, 0) } 36%, 54% { transform: translate(-9px, 0) } 62%, 76% { transform: translate(5px, 0) } 82%, 100% { transform: translate(0, 0) } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+</style>
+<path fill="#ff9edb" d="M10 128C8 58 48 26 114 24L1148 6C1224 5 1268 46 1270 116L1274 250C1276 322 1236 360 1164 362L128 380C54 381 14 340 12 270Z"/>
+<g transform="translate(92 104) scale(2.12)"><g fill="none" stroke="#0d1136" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(6)" d="M0 26v15a13 13 0 0 0 26 0v-7M26 41a13 13 0 0 0 26 0V26"/><path transform="translate(76)" d="M1 40h27a14 14 0 1 0-4.100 9.900"/><path transform="translate(121)" d="M0 5v35a14 14 0 1 0 14-14A14 14 0 0 0 0 40"/><path transform="translate(164)" d="M21 29.500c-2-2.400-5-3.500-8.500-3.500h-2.500a7 7 0 0 0 0 14h3a7 7 0 0 1 0 14h-3.500c-3.700 0-6.800-1.100-8.900-3.500"/><path transform="translate(200)" d="M24 30.100a14 14 0 1 0 0 19.800"/><path transform="translate(240)" d="M0 54V26M0 40a14 14 0 0 1 14-14h1"/><path transform="translate(267)" d="M28 26v28M28 40a14 14 0 1 0-14 14 14 14 0 0 0 14-14"/><path transform="translate(314)" d="M0 74V40a14 14 0 1 1 14 14A14 14 0 0 1 0 40"/></g></g>
+<g transform="translate(862 34) scale(2.72)" fill="none" stroke="#2036f5" stroke-linecap="round" stroke-linejoin="round" stroke-width="12"><g class="look">
+<path class="first" d="M43 43v14" stroke-width="17"/>
+<path class="open" d="M89 42v14" stroke-width="17"/>
+<path class="shut" d="M77 50c5-9 16-11 23-4"/>
+<path d="M41 81v2c0 12 5 19 14 19s14-7 14-18v-4 4c0 10 6 16 15 15s13-8 12-19v-2"/>
+</g></g>
+</svg>

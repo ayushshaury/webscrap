@@ -6,7 +6,25 @@
   // ---------- outlines, drawn above the page so the page itself is never changed
   let layer = null;
   function clearOutlines() { layer?.remove(); layer = null; }
-  function outline(elements, message) {
+  const make = (style, ...inside) => {
+    const node = document.createElement("div");
+    node.style.cssText = style;
+    node.append(...inside);
+    return node;
+  };
+  const KEYS = [["Click", "to pick"], ["Shift", "for less"], ["↑", "for more"], ["Esc", "when done"]];
+  function logo() {
+    const shape = (tag, attributes) => {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      Object.entries(attributes).forEach(([name, value]) => node.setAttribute(name, value));
+      return node;
+    };
+    const mark = shape("svg", { viewBox: "0 0 128 128", width: 30, height: 30, fill: "none", stroke: "#2036f5", "stroke-width": 12, "stroke-linecap": "round", "stroke-linejoin": "round" });
+    mark.append(shape("path", { d: "M8 56.8C5.7 33.7 20.7 14.9 43.7 12L74.3 8.2C98.5 5.2 117.5 20.6 119.6 44.8L121.2 64.2C123.4 89.6 106.8 111 81.6 115.1L54.5 119.5C31.6 123.3 13.3 109.3 11 86.2Z", fill: "#ff9edb", stroke: "none" }), shape("path", { d: "M42 43v14", "stroke-width": 17 }),
+      shape("path", { d: "M77 50c5-9 16-11 23-4M41 81v2c0 12 5 19 14 19s14-7 14-18v-4 4c0 10 6 16 15 15s13-8 12-19v-2" }));
+    return mark;
+  }
+  function outline(elements, message, keys = []) {
     clearOutlines();
     layer = document.createElement("div");
     layer.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none";
@@ -14,15 +32,12 @@
     for (const el of elements.slice(0, 500)) {
       const r = el.getBoundingClientRect();
       if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
-      const box = document.createElement("div");
-      box.style.cssText = `position:fixed;left:${r.left - 2}px;top:${r.top - 2}px;width:${r.width}px;height:${r.height}px;border:2px solid #0f8a5f;border-radius:3px;background:rgba(15,138,95,.14)`;
-      inside.append(box);
+      inside.append(make(`position:fixed;left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 4}px;height:${r.height + 4}px;border:2px solid #2036f5;border-radius:7px;background:rgba(255,158,219,.36)`));
     }
     if (message) {
-      const bar = document.createElement("div");
-      bar.textContent = message;
-      bar.style.cssText = "position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:86vw;background:#12241d;color:#fff;font:500 14px/1.45 system-ui,sans-serif;padding:10px 16px;border-radius:8px";
-      inside.append(bar);
+      const hints = keys.map(([key, use]) => make("display:flex;align-items:center;gap:6px;font-weight:400;white-space:nowrap", make("background:#ff9edb;color:#0d1136;font-weight:600;line-height:22px;padding:0 8px;border-radius:7px", key), use));
+      inside.append(make("position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;box-sizing:border-box;width:max-content;max-width:94vw;padding:10px 18px 10px 12px;border-radius:20px;background:#0d1136;color:#eef0ff;font:600 14px/1.4 'Segoe UI Variable Text',system-ui,sans-serif;box-shadow:0 14px 40px rgba(13,17,54,.4)",
+        make("display:flex;align-items:center;gap:11px", logo(), message), ...hints));
     }
     document.documentElement.append(layer);
   }
@@ -144,7 +159,7 @@
     selector = selectorFor(el, narrow);
     refreshRoots();
     matches = all(selector);
-    outline(matches, `${matches.length} matching. Click to pick, hold Shift to narrow, press ↑ for a bigger area, Esc to finish.`);
+    outline(matches, `${matches.length} matching`, KEYS);
     return el;
   }
   const block = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -169,7 +184,7 @@
       selector, mode: image ? "image" : "text",
       name: image ? "Image" : columnHead(el) || guessName([value], { names, heading: !!el.closest("h1,h2,h3,h4,h5,h6") }) || linkName() || (isPerson(el) ? "Author" : "") || plainName(el) || (el.closest("a") ? "Title" : ""),
     };
-    outline(matches, `Added ${matches.length} ${matches.length === 1 ? "match" : "matches"}. Pick something else, or press Esc to finish.`);
+    outline(matches, `${field.name || "Column"} added, ${matches.length} ${matches.length === 1 ? "match" : "matches"}. Pick something else, or finish.`, KEYS.slice(3));
     chrome.runtime.sendMessage({ type: "picked", field }).catch(() => {});
   }
   function onKey(e) {
@@ -189,7 +204,7 @@
     target = null;
     events.forEach(([name, fn]) => addEventListener(name, fn, { capture: true, passive: false }));
     addEventListener("scroll", onScroll, { capture: true, passive: true });
-    if (window === window.top) outline([], "Move over the page and click the data you want. Press Esc to finish.");
+    if (window === window.top) outline([], "Click the data you want", KEYS.slice(3));
   }
   function stop() {
     if (picking) {

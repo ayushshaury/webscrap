@@ -1,0 +1,89 @@
+/* Shared by the side panel and the data page. Blue is for actions. Pink is for your data. */
+:root {
+  color-scheme: light dark;
+  --paper: #fff; --wash: #f3f4fd; --sink: #e5e8fb; --line: #dadef4;
+  --ink: #0d1136; --mute: #596088;
+  --go: #2036f5; --go-down: #1526c2; --on-go: #fff; --go-text: #2036f5;
+  --pink: #ff9edb; --blush: #ffeaf7; --blush-line: #ffb7e4;
+  --bad: #c01f3a; --bad-wash: #ffecef; --good: #0b7a50;
+  --lift: 0 1px 2px rgb(13 17 54 / .08), 0 14px 36px rgb(13 17 54 / .16);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0d1028; --wash: #161a39; --sink: #232952; --line: #2c3263;
+    --ink: #eef0ff; --mute: #a5acd9;
+    --go: #4c5eff; --go-down: #3b4ce8; --go-text: #aab3ff;
+    --blush: #33203f; --blush-line: #7d4676;
+    --bad: #ff9dab; --bad-wash: #3a1b2c; --good: #63d7a6;
+    --lift: 0 1px 2px rgb(0 0 0 / .4), 0 16px 40px rgb(0 0 0 / .5);
+  }
+}
+
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 "Segoe UI Variable Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--go-text); outline-offset: 2px; }
+.icon { width: 18px; height: 18px; flex: none; display: block; }
+.word { height: 22px; aspect-ratio: 348 / 82; display: block; }
+.hint { color: var(--mute); text-wrap: pretty; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- buttons and menus */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s, translate .1s; }
+.button:hover:enabled, summary.button:hover { background: var(--wash); border-color: var(--mute); }
+.button:active:enabled { translate: 0 1px; }
+.button:disabled { opacity: .5; cursor: default; }
+.button.main { background: var(--go); border-color: var(--go); color: var(--on-go); }
+.button.main:hover:enabled { background: var(--go-down); border-color: var(--go-down); }
+.button.bare { border-color: transparent; background: none; color: var(--go-text); padding: 0 8px; }
+.button.bare:hover:enabled { background: var(--wash); border-color: transparent; }
+
+.menu { position: relative; }
+.menu > summary { list-style: none; user-select: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu > summary .icon:last-child { width: 16px; height: 16px; transition: rotate .2s var(--ease); }
+.menu[open] > summary .icon:last-child { rotate: 180deg; }
+.menu > div { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; width: max-content; min-width: 230px; padding: 6px; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--lift); animation: pop .18s var(--ease); }
+.menu.up > div { top: auto; bottom: calc(100% + 8px); right: auto; left: 0; }
+.option { position: relative; display: grid; grid-template-columns: 1fr 18px; align-items: center; gap: 1px 14px; width: 100%; padding: 7px 10px; border: 0; border-radius: 10px; background: none; text-align: left; cursor: pointer; }
+.option:hover { background: var(--wash); }
+.option b { font-weight: 600; }
+.option small { grid-column: 1; color: var(--mute); font-size: 12.5px; }
+.option > .icon { grid-area: 1 / 2 / span 2; color: var(--go-text); opacity: 0; }
+.option input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.option:has(:checked) > .icon { opacity: 1; }
+.option:has(:focus-visible) { outline: 2px solid var(--go-text); outline-offset: -2px; }
+@keyframes pop { from { opacity: 0; scale: .97; translate: 0 4px; } }
+
+/* ---------- the pink card. It is the character itself: the card is the body, the face sits on it. */
+.card { position: relative; isolation: isolate; color: #0d1136; }
+.card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #ff9edb; border-radius: 38px 48px 42px 54px / 42px 36px 48px 38px; rotate: -.7deg; }
+.number { color: #2036f5; }
+.number:empty { display: none; }
+.number svg { display: block; height: 100%; max-width: 100%; overflow: visible; }
+.face { display: block; overflow: visible; fill: none; stroke: #2036f5; stroke-linecap: round; stroke-linejoin: round; }
+.face .look { translate: -5px 0; transition: translate .4s var(--ease); }
+.face path { transform-box: fill-box; transform-origin: center; transition: d .3s var(--ease), stroke-width .3s, transform .3s var(--ease); }
+.face .eye { d: path("M0 -7C0 -3 0 3 0 7"); stroke-width: 17; animation: blink 5.5s infinite; }
+.face .mouth { stroke-width: 12; }
+[data-mood=happy] .look { translate: 0 0; }
+[data-mood=happy] .eye, [data-mood=wink] .eye.second { d: path("M-11 4C-6 -6 6 -6 11 4"); stroke-width: 12; animation: none; }
+[data-mood=happy] .face { animation: bounce .7s var(--ease); }
+[data-mood=sleep] .look { translate: 0 0; }
+[data-mood=sleep] .eye { d: path("M-10 -1C-5 5 5 5 10 -1"); stroke-width: 11; animation: none; }
+[data-mood=sad] .look { translate: 0 0; }
+[data-mood=sad] .mouth { transform: scaleY(-1) translateY(-6px); }
+[data-mood=work] .look { animation: read 1.8s infinite; }
+[data-mood=work] .eye { animation: none; }
+[data-mood=work] .mouth { animation: chew .45s infinite alternate ease-in-out; }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.12); } }
+@keyframes read { 0%, 100% { translate: -8px -2px; } 42% { translate: 8px -2px; } 50% { translate: -8px 3px; } 92% { translate: 8px 3px; } }
+@keyframes chew { to { transform: scale(1.05, .8); } }
+@keyframes bounce { 30% { translate: 0 -9px; } 60% { translate: 0 0; } 80% { translate: 0 -3px; } }
+
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+@media (forced-colors: active) { .card::before { border: 1px solid; } .face, .number { stroke: CanvasText; color: CanvasText; } }

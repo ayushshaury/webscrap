@@ -162,19 +162,22 @@ const Scraper = (() => {
   const askPython = (tab, options, report) => Helper.request("scrape", { url: tab.url, options }, (text) => report(`Python backup: ${text}`));
 
   // options: { types, fields, listKey, reach: "now" | "page" | "pages", maxPages }
+  // report(text, step, why): step is "page", "data", "python" or "screen". why is given when that step found nothing.
   // Returns { title, url, sections, missing, method, notes }.
   async function run(tab, options, report) {
     stopping = false;
     const tried = [];
+    const on = (step) => (text) => report(text, step);
+    const failed = (step, why, line = why) => { tried.push(line); report("", step, why); };
     const pageTypes = options.types.filter((t) => t !== "screen");
     let blocked = false;
 
     if (pageTypes.length) {
       try {
-        const { raw, page, note } = await readTab(tab, { ...options, types: pageTypes }, report);
+        const { raw, page, note } = await readTab(tab, { ...options, types: pageTypes }, on("page"));
         const notes = note ? [note] : [];
         if (options.types.includes("screen")) {
-          try { raw.screen = await readScreen(tab, report); } catch (e) { notes.push(`Text in images: ${e.message}`); }
+          try { raw.screen = await readScreen(tab, on("screen")); } catch (e) { notes.push(`Text in images: ${e.message}`); }
         }
         const data = Engine.finalize(raw, page || { title: tab.title, url: tab.url }, options.types);
         const look = stopping ? null : (await ask(tab.id, "scan", [], [0]))[0]?.value;
@@ -184,42 +187,47 @@ const Scraper = (() => {
         // A readable page that simply has no tables is not a failure, so other methods would only waste time.
         const empty = (look?.counts.text || 0) < 40;
         if (!empty) return { ...data, method: "page", notes };
-        tried.push("The page itself: it looks empty");
+        failed("page", "It looks empty", "The page itself: it looks empty");
       } catch (e) {
         if (e instanceof NeedsUser) throw e;
         blocked = /cannot access|cannot be scripted|gallery|isn't responding|error page/i.test(e.message);
-        tried.push(`The page itself: ${/cannot access|cannot be scripted|gallery/i.test(e.message) ? "Chrome blocks extensions here" : e.message}`);
+        const why = /cannot access|cannot be scripted|gallery/i.test(e.message) ? "Chrome blocks extensions here" : e.message;
+        failed("page", why, `The page itself: ${why}`);
       }
       if (!blocked && !pageTypes.includes("data") && /^https?:/.test(tab.url) && !stopping) {
         try {
           const types = [...pageTypes, "data"];
-          const { raw, page } = await readTab(tab, { ...options, types, patience: 4 }, report);
+          const { raw, page } = await readTab(tab, { ...options, types, patience: 4 }, on("data"));
           const data = Engine.finalize(raw, page, types);
           if (data.sections.length) return { ...data, missing: [], method: "data", notes: [] };
-          tried.push("Background data: none found");
+          failed("data", "None found", "Background data: none found");
         } catch (e) {
           if (e instanceof NeedsUser) throw e;
-          tried.push(`Background data: ${e.message}`);
+          failed("data", e.message, `Background data: ${e.message}`);
         }
       }
       if (/^https?:/.test(tab.url) && !stopping) {
-        try { return { ...(await runPython(tab, options, report)), tried }; } catch (e) { tried.push(e.missing ? e.message : `Python backup: ${e.message}`); }
+        try { return { ...(await runPython(tab, options, report)), tried }; } catch (e) { failed("python", e.message, e.missing ? e.message : `Python backup: ${e.message}`); }
       }
     }
     if (!stopping) {
       try {
-        const rows = await readScreen(tab, report);
+        const rows = await readScreen(tab, on("screen"));
         if (rows.length) return { ...Engine.finalize({ screen: rows }, { title: tab.title, url: tab.url }, ["screen"]), method: "screen", notes: [], tried };
-        tried.push("Text on screen: none found");
-      } catch (e) { if (!e.missing || !tried.length) tried.push(e.missing ? "Text in images: the Python backup isn't set up yet." : `Text on screen: ${e.message}`); }
+        failed("screen", "None found", "Text on screen: none found");
+      } catch (e) {
+        if (!e.missing) failed("screen", e.message, `Text on screen: ${e.message}`);
+        else if (tried.length) report("", "screen", "Needs the Python backup");
+        else failed("screen", e.message, "Text in images: the Python backup isn't set up yet.");
+      }
     }
     throw Object.assign(new Error(stopping ? "Stopped." : "None of the methods could read this page."), { tried });
   }
 
   async function runPython(tab, options, report) {
     stopping = false;
-    report("Starting the Python backup…");
-    const data = await askPython(tab, options, report);
+    report("Starting the Python backup…", "python");
+    const data = await askPython(tab, options, (text) => report(text, "python"));
     if (!data.sections.length) throw new Error("nothing found");
     return data;
   }

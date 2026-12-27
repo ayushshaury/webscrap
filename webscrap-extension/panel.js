@@ -1,22 +1,66 @@
 const $ = (id) => document.getElementById(id);
+const { el, icon, plural } = UI;
 const boxes = [...document.querySelectorAll("#types input")];
 const NAMES = { items: "items", tables: "tables", text: "text", headings: "headings", links: "links", images: "image links", contacts: "emails or phones", details: "page details", data: "background data", screen: "text in images", custom: "picked data" };
+const COUNTED = { items: ["item", "items"], tables: ["table", "tables"], text: ["word", "words"], headings: ["heading", "headings"], links: ["link", "links"], images: ["image link", "image links"], contacts: ["email or phone", "emails and phones"] };
+const STEPS = { page: "Read the page", data: "Check its background data", python: "Use the Python backup", screen: "Read the words on screen" };
+// What the page itself is asking for, before any scraping.
+const TROUBLE = {
+  check: ["This page wants to check that you're human", "Complete the check on the page first."],
+  signin: ["This page needs you to sign in", "Sign in on the page first."],
+  pdf: ["This is a PDF, not a web page", "Save it with Chrome's download button."],
+  refused: ["The site refused to show this page", "There's nothing here to scrape."],
+};
 
 let tab = null, host = "", fields = [], lists = [], listAt = 0, wanted = "";
-let running = false, picking = false, backupReady = false, touched = false;
+let running = false, stopping = false, picking = false, backupReady = false, touched = false;
+let ours = false; // whether the open tab is the data page
+let seen = null; // what the last look at the page found
+let steps = [];
 
 const radio = (name) => document.querySelector(`input[name=${name}]:checked`)?.value;
 const chosenTypes = () => [...(fields.length ? ["custom"] : []), ...boxes.filter((b) => b.checked).map((b) => b.value)];
+const screenNow = () => document.body.dataset.screen;
 
-function say(message, bad = false, details = []) {
-  const lines = [].concat(message).filter(Boolean).map((text) => Object.assign(document.createElement("p"), { textContent: text }));
-  if (details.length) {
-    const list = document.createElement("ul");
-    list.append(...details.map((text) => Object.assign(document.createElement("li"), { textContent: text })));
-    lines.push(list);
-  }
-  $("status").replaceChildren(...lines);
-  $("status").classList.toggle("bad", bad);
+function show(screen) {
+  document.body.dataset.screen = screen;
+  notice("");
+  scrollTo(0, 0);
+}
+// Screen readers hear this. Everyone else sees the card and the steps.
+const say = (...lines) => { $("status").textContent = lines.filter(Boolean).join(" "); };
+function notice(text) {
+  $("notice").textContent = text;
+  $("notice").hidden = !text;
+  if (text) say(text);
+}
+
+// ---------- the card at the top: a number, what it counts, a line below, and the face's mood
+
+// progress: 0 to 100, or -1 when it isn't known.
+function card({ mood, number = null, label, line = "", progress = null }) {
+  $("card").dataset.mood = mood;
+  UI.roll($("number"), number);
+  $("label").textContent = label;
+  $("line").textContent = line;
+  $("bar").hidden = progress === null;
+  $("bar").classList.toggle("guess", progress === -1);
+  $("bar").firstChild.style.width = progress > 0 ? `${progress}%` : "";
+}
+function greet() {
+  if (screenNow() !== "setup") return;
+  if (ours) return card({ mood: "happy", label: "Here's your data", line: "Go back to a website to collect more." });
+  if (!tab) return card({ mood: "sleep", label: "Open a website to start", line: "Chrome's own pages can't be scraped." });
+  if (picking) return card({ mood: "look", number: fields.length || null, label: !fields.length ? "Click the data you want" : fields.length === 1 ? "column picked" : "columns picked", line: fields.length ? "Click something else to add a column. Press Esc to finish." : "On the page, click a name, a price or a photo." });
+  if (!seen) return card({ mood: "look", label: "Looking at the page…", line: host });
+  if (!seen.ok) return card({ mood: "sad", label: "Chrome won't let extensions read this page", line: backupReady ? "Press Scrape to try the Python backup." : host });
+  if (TROUBLE[seen.state]) return card({ mood: "sad", label: TROUBLE[seen.state][0], line: TROUBLE[seen.state][1] });
+  const picked = Math.max(0, ...seen.fields);
+  if (picked) return card({ mood: "idle", number: picked, label: picked === 1 ? "row picked" : "rows picked", line: host });
+  const count = (type) => (type === "items" ? lists[listAt]?.count : seen.counts[type]) || 0;
+  const type = [...chosenTypes(), seen.suggest, ...Object.keys(COUNTED)].find(count);
+  if (!type) return card({ mood: "idle", label: "Nothing found yet", line: host });
+  card({ mood: "idle", number: count(type), label: `${COUNTED[type][count(type) === 1 ? 0 : 1]} on this page`, line: host });
 }
 
 // ---------- remembering choices, per site
@@ -26,29 +70,22 @@ const savePrefs = () => chrome.storage.local.set({ prefs: { format: radio("forma
 
 function drawFields(counts = []) {
   $("fields").replaceChildren(...fields.map((f, i) => {
-    const row = document.createElement("div");
-    row.className = "field";
-    const name = Object.assign(document.createElement("input"), { type: "text", value: f.name, title: f.selector });
-    name.setAttribute("aria-label", `Name of pick ${i + 1}`);
+    const name = el("input", { type: "text", value: f.name, title: f.selector, ariaLabel: `Name of pick ${i + 1}` });
     name.oninput = () => { f.name = name.value; saveSite(); };
-    const mode = document.createElement("select");
-    mode.setAttribute("aria-label", `What to take from ${f.name}`);
+    const mode = el("select", { ariaLabel: `What to take from ${f.name}` });
     for (const [value, text] of [["text", "Text"], ["link", "Link"], ["image", "Image"]]) mode.add(new Option(text, value, false, f.mode === value));
     mode.onchange = () => { f.mode = mode.value; saveSite(); };
-    const count = Object.assign(document.createElement("output"), { textContent: counts[i] ?? "" });
-    const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "×" });
-    remove.setAttribute("aria-label", `Remove ${f.name}`);
+    const remove = el("button", { type: "button", ariaLabel: `Remove ${f.name}` }, icon("close"));
     remove.onclick = () => { fields.splice(i, 1); saveSite(); drawFields(); look(); };
-    row.append(name, mode, count, remove);
-    return row;
+    return el("div", { className: "field" }, name, mode, el("output", {}, (counts[i] ?? "").toLocaleString()), remove);
   }));
 }
 function drawList() {
   const list = lists[listAt];
   $("list").hidden = !list || !boxes[0].checked;
-  if (list) $("sample").textContent = `${list.count} found, starting with "${list.sample}"`;
+  if (list) $("sample").textContent = `Starts with "${list.sample}"`;
   $("other").hidden = lists.length < 2;
-  boxes[0].closest("label").querySelector("output").textContent = list ? list.count : "";
+  $("items").querySelector("output").textContent = list ? `${list.count.toLocaleString()} found` : "";
 }
 
 // ---------- looking at the open tab
@@ -58,15 +95,16 @@ async function refresh() {
   const [now] = await chrome.tabs.query({ active: true, currentWindow: true });
   const usable = /^(https?|file):/.test(now?.url || "");
   const before = host;
+  ours = !!now?.url?.startsWith(chrome.runtime.getURL(""));
   tab = usable ? now : null;
   host = usable ? new URL(now.url).host || "This file" : "";
-  $("site").textContent = host || "Open a website to collect data from it.";
   $("scrape").disabled = $("pick").disabled = $("useBackup").disabled = !usable;
-  if (host !== before) {
-    say("");
-    $("view").hidden = true;
+  if (host !== before || !usable) {
+    show("setup");
     wanted = "";
     touched = false;
+    seen = null;
+    greet();
     const saved = usable ? (await chrome.storage.local.get(`site:${host}`))[`site:${host}`] : null;
     fields = saved?.fields || [];
     boxes.forEach((b) => (b.checked = !!saved?.types.includes(b.value)));
@@ -87,14 +125,20 @@ async function look(suggest = false, again = 3) {
   if (turn !== looking || running) return;
   lists = found.find((f) => f.lists.length)?.lists || [];
   listAt = Math.max(0, lists.findIndex((l) => l.key === wanted));
+  const total = (type) => found.reduce((n, f) => n + (f.counts[type] || 0), 0);
+  seen = {
+    ok: found.length > 0, state: found[0]?.state, suggest: found[0]?.suggest,
+    counts: Object.fromEntries(Object.keys(COUNTED).map((type) => [type, total(type)])),
+    fields: fields.map((_, i) => found.reduce((n, f) => n + (f.fields[i] || 0), 0)),
+  };
   for (const box of boxes) {
-    const total = found.reduce((n, f) => n + (f.counts[box.value] || 0), 0);
-    const output = box.closest("label").querySelector("output");
-    if (output) output.textContent = total ? total.toLocaleString() + (box.value === "text" ? " words" : "") : "";
+    const output = box.closest("label").querySelector("output"), n = seen.counts[box.value];
+    if (output && box.value !== "items") output.textContent = n ? `${n.toLocaleString()} ${box.value === "text" ? plural(n, "word", "words").split(" ").pop() : "found"}` : seen.ok ? "None found" : "";
   }
   if (suggest && !touched && found[0]) boxes.forEach((b) => (b.checked = b.value === found[0].suggest));
   drawList();
-  drawFields(fields.map((_, i) => found.reduce((n, f) => n + (f.fields[i] || 0), 0)));
+  drawFields(seen.fields);
+  greet();
   // Some sites show their content a little after the page has opened, so look again.
   if (again && tab && (found[0]?.counts.text || 0) < 100) setTimeout(() => turn === looking && look(suggest, again - 1), 1500);
 }
@@ -110,12 +154,16 @@ async function inPicker(name, args = []) {
 }
 async function setPicking(on) {
   if (on === picking) return;
+  notice("");
   try { await inPicker(on ? "start" : "stop"); picking = on; } catch {
     picking = false;
-    if (on) say("Chrome doesn't let extensions pick data on this page.", true);
+    if (on) notice("Chrome doesn't let extensions pick data on this page.");
   }
-  $("pick").textContent = picking ? "Done picking" : "Pick from page";
-  $("pick").classList.toggle("on", picking);
+  $("pick").lastElementChild.textContent = picking ? "Done picking" : "Pick from page";
+  // While picking, only the picks show, right below the card.
+  document.body.classList.toggle("picking", picking);
+  if (picking) scrollTo(0, 0); else $("pick").scrollIntoView({ block: "center" });
+  greet();
 }
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (!picking || sender.tab?.id !== tab?.id) return;
@@ -134,69 +182,158 @@ chrome.runtime.onMessage.addListener((message, sender) => {
 
 // ---------- scraping
 
-function setRunning(on) {
-  running = on;
-  document.querySelectorAll("fieldset").forEach((f) => (f.disabled = on));
-  $("scrape").textContent = on ? "Stop" : "Scrape";
-  if (on) $("view").hidden = true;
+// Each way of reading the page is a step. Later ones only run when the earlier ones find nothing.
+function drawSteps() {
+  const words = { waiting: "Only if needed", active: "Working on it", done: "Done", skipped: "Skipped" };
+  const icons = { done: "check", failed: "close" };
+  $("steps").replaceChildren(...steps.map((s) => {
+    const item = el("li", {}, el("span", { className: "dot" }, icons[s.state] ? icon(icons[s.state]) : null), el("b", {}, STEPS[s.id]),
+      el("small", {}, s.why || (s.id === "python" && s.state === "waiting" && !backupReady ? "Not set up yet" : words[s.state])));
+    item.dataset.state = s.state;
+    return item;
+  }));
 }
-async function scrape(work) {
+function onReport(text, id, why) {
+  const at = steps.findIndex((s) => s.id === id);
+  if (at >= 0 && (why || steps[at].state !== "active")) {
+    steps.slice(0, at).forEach((s) => { s.state = { waiting: "skipped", active: "done" }[s.state] || s.state; });
+    Object.assign(steps[at], why ? { state: "failed", why: why[0].toUpperCase() + why.slice(1) } : { state: "active" });
+    drawSteps();
+    if (!why) say(`${STEPS[id]}.`);
+  }
+  if (!text || stopping) return;
+  // "Reading the page: 170 rows, scrolling 40%" becomes the number, the line and the bar.
+  const count = /[:,] ([\d.,'’\s\u00a0\u202f]+) rows/;
+  const rows = +(text.match(count)?.[1].replace(/\D/g, "") || 0);
+  const percent = text.match(/scrolling (\d+)%/)?.[1];
+  card({ mood: "work", number: rows || null, label: rows ? (rows === 1 ? "row so far" : "rows so far") : "Working on it", line: text.replace(count, ""), progress: percent ? +percent : -1 });
+}
+
+async function scrape(work, ids) {
   await setPicking(false);
-  setRunning(true);
+  running = true;
+  stopping = false;
+  steps = ids.map((id) => ({ id, state: "waiting" }));
+  drawSteps();
+  $("run").hidden = false;
+  show("run");
+  card({ mood: "work", label: "Working on it", line: host, progress: -1 });
   try {
-    const data = await work({
+    await finish(await work({
       types: chosenTypes(), fields, listKey: lists[listAt]?.weak || wanted ? lists[listAt]?.key || "" : "",
       reach: radio("reach"), maxPages: Math.min(500, Math.max(2, +$("maxPages").value || 10)),
-    }, (text) => say([text, "Keep this tab open in front until it finishes."]));
-    await finish(data);
+    }, onReport));
   } catch (e) {
-    say(e.message, true, e.tried);
+    fail(e.message, e.tried);
   }
-  setRunning(false);
+  running = false;
   refreshSoon(1500);
+}
+function start() {
+  if (!chosenTypes().length) { notice("Choose something to collect first."); return; }
+  const types = chosenTypes();
+  const ids = types.every((t) => t === "screen") ? ["screen"] : Object.keys(STEPS).filter((id) => id !== "data" || !types.includes("data"));
+  scrape((options, report) => Scraper.run(tab, options, report), ids);
+}
+function startBackup() {
+  if (!chosenTypes().length) { notice("Choose something to collect first."); return; }
+  scrape((options, report) => Scraper.runPython(tab, options, report), ["python"]);
+}
+
+function fail(message, tried = [], offerBackup = false) {
+  const [first, ...rest] = message.split(/(?<=[.!?])\s+/);
+  $("run").hidden = !tried.length;
+  show("failed");
+  const more = !backupReady && tried.length ? "Setting up the Python backup gives it two more ways to try." : "";
+  card({ mood: "sad", label: first.replace(/\.$/, ""), line: rest.join(" ") || more });
+  say(message, ...tried);
+  $("retry").textContent = offerBackup ? "Use the Python backup" : "Try again";
+  $("retry").onclick = offerBackup ? startBackup : start;
 }
 async function finish(data) {
   const missing = (data.missing || []).map((t) => NAMES[t]).join(", ");
   if (!data.sections.length) {
-    say(`No ${missing} found on this page.${backupReady ? " You can try the Python backup above." : ""}`, true);
+    fail(`No ${missing} found on this page. ${backupReady ? "The Python backup may find more." : "Choose something else, or pick the data yourself."}`, [], backupReady && data.method === "page");
     return;
   }
   await Store.save(data);
   const rows = data.sections.reduce((n, s) => n + s.rows.length, 0);
   const format = radio("format");
-  let saved;
+  let label = rows === 1 ? "row saved" : "rows saved", line, saved;
   if (format === "pdf") {
     await chrome.tabs.create({ url: chrome.runtime.getURL("results.html?print=1") });
-    saved = `${rows.toLocaleString()} rows ready. Choose "Save as PDF" in the print window.`;
-  } else saved = `Saved ${rows.toLocaleString()} rows to ${await Store.download(data, format)}.`;
+    label = rows === 1 ? "row ready" : "rows ready";
+    line = 'Choose "Save as PDF" in the print window.';
+    saved = `${plural(rows, "row", "rows")} ready. ${line}`;
+  } else {
+    const file = await Store.download(data, format);
+    line = file;
+    saved = `Saved ${plural(rows, "row", "rows")} to ${file}.`;
+  }
   const how = { data: "The page itself was unreadable, so this came from its background data.", python: "Collected by the Python backup.", screen: "Read from the screen, so check it for mistakes." }[data.method];
-  say([saved, how, ...(data.notes || []), missing && `Not found: ${missing}.`]);
-  $("view").hidden = false;
+  const notes = [how, ...(data.notes || []), missing && `Not found: ${missing}.`].filter(Boolean);
+  $("notes").replaceChildren(...notes.map((text) => el("li", {}, text)));
+  peek(data);
+  $("last").hidden = false;
+  show("done");
+  card({ mood: "happy", number: rows, label, line });
+  say(saved, ...notes);
+}
+// The first rows, so it's clear at once whether the right data was collected.
+function peek({ sections }) {
+  const s = sections[0], some = s.rows.slice(0, 50);
+  const columns = s.columns.map((name, i) => ({ name, i, filled: some.filter((r) => r[i]).length, link: some.some((r) => /^https?:\/\//.test(r[i])) }));
+  const best = columns.filter((c) => !c.link && c.filled > some.length / 2).slice(0, 3);
+  const chosen = best.length ? best : columns.slice(0, 1);
+  const row = (tag, cells) => el("tr", {}, ...cells.map((text) => el(tag, { title: text }, text)));
+  // Longer values get wider columns, but not by as much as they are longer.
+  const sizes = chosen.map((c) => Math.sqrt(Math.min(40, Math.max(c.name.length, 4, ...s.rows.slice(0, 5).map((r) => r[c.i].length)))));
+  const head = row("th", chosen.map((c) => c.name));
+  [...head.cells].forEach((cell, i) => { cell.style.width = `${(100 * sizes[i]) / sizes.reduce((a, b) => a + b)}%`; });
+  $("peek").replaceChildren(
+    el("h2", {}, s.title),
+    el("table", {}, el("thead", {}, head), el("tbody", {}, ...s.rows.slice(0, 5).map((r) => row("td", chosen.map((c) => r[c.i]))))),
+    el("p", { className: "hint" }, `${plural(s.rows.length, "row", "rows")} with ${plural(s.columns.length, "column", "columns")}${sections.length > 1 ? `, and ${plural(sections.length - 1, "more table", "more tables")}` : ""}`),
+  );
 }
 
-$("scrape").onclick = () => {
-  if (running) { say("Stopping and keeping what was found…"); Scraper.stop(); return; }
-  if (!chosenTypes().length) { say("Choose something to collect first.", true); return; }
-  scrape((options, report) => Scraper.run(tab, options, report));
+$("scrape").onclick = start;
+$("useBackup").onclick = startBackup;
+$("stop").onclick = () => {
+  stopping = true;
+  $("label").textContent = "Stopping";
+  $("line").textContent = "Keeping what was found so far.";
+  Scraper.stop();
 };
-$("useBackup").onclick = () => {
-  if (!chosenTypes().length) { say("Choose something to collect first.", true); return; }
-  scrape((options, report) => Scraper.runPython(tab, options, report));
-};
-$("view").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("results.html") });
+document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => { show("setup"); greet(); }));
+$("view").onclick = $("last").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("results.html") });
 $("pick").onclick = () => setPicking(!picking);
 $("show").onclick = () => inPicker("showList", [lists[listAt].key]).catch(() => {});
-$("other").onclick = () => { listAt = (listAt + 1) % lists.length; wanted = lists[listAt].key; drawList(); $("show").click(); };
-boxes.forEach((b) => (b.onchange = () => { touched = true; saveSite(); drawList(); }));
-["reach", "formats"].forEach((id) => ($(id).onchange = savePrefs));
-$("maxPages").onfocus = () => { document.querySelector("input[name=reach][value=pages]").checked = true; savePrefs(); };
+$("other").onclick = () => { listAt = (listAt + 1) % lists.length; wanted = lists[listAt].key; drawList(); greet(); $("show").click(); };
+boxes.forEach((b) => {
+  b.after(el("span", { className: "badge" }, icon(b.value), icon("check")));
+  b.onchange = () => { touched = true; notice(""); saveSite(); drawList(); greet(); };
+});
+
+$("reach").onchange = savePrefs;
+const turnPages = (by) => { $("maxPages").value = Math.min(500, Math.max(2, (+$("maxPages").value || 10) + by)); savePrefs(); };
+$("fewer").onclick = () => turnPages(-1);
+$("more").onclick = () => turnPages(1);
 $("form").onsubmit = (e) => e.preventDefault();
+
+$("formats").lastElementChild.append(...Object.entries(UI.FORMATS).map(([value, [name, about]]) =>
+  el("label", { className: "option" }, el("input", { type: "radio", name: "format", value }), el("b", {}, name), el("small", {}, about), icon("check"))));
+$("formats").querySelector("summary").append(icon("down"));
+const nameFormat = () => { $("format").textContent = UI.FORMATS[radio("format")][0]; };
+$("formats").onchange = () => { nameFormat(); savePrefs(); };
+$("formats").onclick = (e) => { if (e.target.matches("input") && e.detail) $("formats").open = false; }; // not when moving through the choices with the arrow keys
 
 async function checkBackup() {
   backupReady = await Helper.isReady();
   $("backup").textContent = backupReady
     ? "Ready. It starts by itself if a page can't be read here."
     : "Not set up yet. Open the webscrap-python folder and double-click install.bat once.";
+  $("backup").classList.toggle("ready", backupReady);
   $("useBackup").hidden = !backupReady;
   $("recheck").hidden = backupReady;
 }
@@ -205,7 +342,7 @@ $("recheck").onclick = checkBackup;
 chrome.tabs.onActivated.addListener(() => { if (!running) { setPicking(false); refreshSoon(); } });
 chrome.tabs.onUpdated.addListener((id, change) => {
   if (id !== tab?.id && tab) return;
-  if (change.status === "loading") picking && !running && setPicking(false);
+  if (change.status === "loading" && !running) { notice(""); setPicking(false); }
   if (change.status === "complete" || change.url) refreshSoon(700);
 });
 
@@ -214,6 +351,8 @@ chrome.tabs.onUpdated.addListener((id, change) => {
   document.querySelector(`input[name=format][value=${prefs.format || "csv"}]`).checked = true;
   document.querySelector(`input[name=reach][value=${prefs.reach || "page"}]`).checked = true;
   $("maxPages").value = prefs.maxPages || 10;
+  nameFormat();
   checkBackup();
+  Store.load().then((data) => { $("last").hidden = !data; }, () => {});
   await refresh();
 })();
