@@ -116,9 +116,10 @@ const Images = (() => {
   // ---------- getting the files
 
   // Many websites give their pictures only to their own pages, so ask with the site's name, as the page itself does.
-  function from(page) {
+  // Chrome only gives this permission after the extension is reloaded, so do without it until then.
+  async function from(page) {
     const rule = { id: 1, condition: { initiatorDomains: [chrome.runtime.id], resourceTypes: ["image", "xmlhttprequest"] }, action: { type: "modifyHeaders", requestHeaders: [{ header: "referer", operation: "set", value: /^https?:/.test(page) ? `${new URL(page).origin}/` : "" }] } };
-    return chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [1], addRules: /^https?:/.test(page) ? [rule] : [] });
+    return chrome.declarativeNetRequest?.updateSessionRules({ removeRuleIds: [1], addRules: /^https?:/.test(page) ? [rule] : [] });
   }
   // How each kind of picture file begins. Websites often name the wrong type, so this decides.
   const SIGNS = {
