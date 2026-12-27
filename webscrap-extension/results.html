@@ -3,23 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>WebScrap data</title>
+<title>Your haul</title>
 <link rel="icon" href="icons/32.png">
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="results.css">
 </head>
 <body data-state="loading">
 <header>
-  <svg class="mark" aria-hidden="true"><use href="brand.svg#mark"/></svg>
   <svg class="word" role="img" aria-label="WebScrap"><use href="brand.svg#word"/></svg>
   <div class="tools">
     <details class="menu" id="copy">
       <summary class="button" data-icon="copy"><span>Copy</span></summary>
-      <div>
-        <button type="button" class="option" data-copy="cells"><b>For Excel or Sheets</b><small>Paste it straight into cells</small></button>
-        <button type="button" class="option" data-copy="md"><b>Markdown</b><small>For notes and AI chats</small></button>
-        <button type="button" class="option" data-copy="json"><b>JSON</b><small>For code</small></button>
-      </div>
+      <div></div>
     </details>
     <div class="split">
       <button type="button" class="button main" id="save" data-icon="save"><span></span></button>
@@ -32,32 +27,46 @@
 </header>
 
 <main>
-  <section class="card" id="card" data-mood="wink">
-    <div class="number" id="number"></div>
-    <div>
+  <section id="hero">
+    <div class="card" id="card" data-mood="wink">
+      <div class="legs" data-legs></div>
+      <div>
+        <div class="number" id="number"></div>
+        <p id="unit"></p>
+      </div>
+      <div class="who" data-face></div>
+      <svg class="sticker star" aria-hidden="true"><use href="brand.svg#s-star"/></svg>
+    </div>
+    <div class="note">
+      <i class="tape"></i>
       <h1 id="title"></h1>
       <p id="source"></p>
     </div>
-    <div class="who" data-face></div>
+    <div class="pile" aria-hidden="true">
+      <svg class="sticker flower"><use href="brand.svg#s-flower"/></svg>
+      <svg class="sticker heart"><use href="brand.svg#s-heart"/></svg>
+      <svg class="sticker bolt"><use href="brand.svg#s-bolt"/></svg>
+    </div>
   </section>
 
   <div id="tabs" role="tablist" aria-label="Kinds of data" hidden></div>
 
-  <div id="toolbar">
-    <label id="find" data-icon="search"><input type="search" id="query" placeholder="Search these rows" aria-label="Search these rows"><kbd>/</kbd></label>
-    <p id="count" role="status"></p>
-    <button type="button" class="button bare" id="reset" hidden>Show everything</button>
-    <div class="layout" id="layout" role="group" aria-label="Layout">
-      <button type="button" data-layout="table" data-icon="tables" aria-label="Table" title="Table"></button>
-      <button type="button" data-layout="cards" data-icon="cards" aria-label="Cards" title="Cards"></button>
+  <section id="folder">
+    <div id="toolbar">
+      <label id="find" data-icon="search"><input type="search" id="query" placeholder="Search these rows" aria-label="Search these rows"><kbd>/</kbd></label>
+      <p id="count" role="status"></p>
+      <button type="button" class="button small" id="reset" hidden>Show everything</button>
+      <div class="layout" id="layout" role="group" aria-label="Layout">
+        <button type="button" data-layout="table" data-icon="tables">Table</button>
+        <button type="button" data-layout="cards" data-icon="images">Photo dump</button>
+      </div>
+      <details class="menu" id="columns">
+        <summary class="button" data-icon="columns"><span>Columns</span></summary>
+        <div></div>
+      </details>
     </div>
-    <details class="menu" id="columns">
-      <summary class="button" data-icon="columns"><span>Columns</span></summary>
-      <div></div>
-    </details>
-  </div>
-
-  <div id="view" tabindex="-1"></div>
+    <div id="view" tabindex="-1"></div>
+  </section>
 </main>
 
 <dialog id="row" aria-labelledby="rowTitle">

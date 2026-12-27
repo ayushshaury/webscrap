@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WebScrap",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Collect the data you choose from any page you can open, and save it as CSV, Excel, PDF, Markdown, JSON, text or HTML.",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAr10QboEZ1Q1eBUuxU8sE2yas2ElOvCFpBKo70G5jVZqsoNh09w+NXQQGYFugQZqPm9+sMlRmN5oOyiRFmRUu5TnZC/LUTQNMZpCNTa4W+tpoaPq76T5DlBZNFBgj1bhFmYXGVmG/VhBwVwAbKAo7DJJIXOmFmGyGCabKViut+I4YUKflBOGpxmdsC8mx6BVOT7k2qne8b1xjT3vi/99mUdrGoYlil3xDAmLsgSXBYhs5S182s00MgvDyEwrpQh/JF3VzRL7+R20YSnb4FgoGv5mbpM3lZsYARte8c2v2keV88/0Y0jiSsxz4kW78htCy7jeCuCXw5X2LS9ZYH3UABwIDAQAB",

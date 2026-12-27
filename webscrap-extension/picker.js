@@ -3,8 +3,12 @@
   if (globalThis.__webscrapPicker) return;
   const { all, up, refreshRoots, shadowOf, textOf, imageUrl, classesOf, overlap, shape, guessName, findLists } = globalThis.__webscrap.tools;
 
-  // ---------- outlines, drawn above the page so the page itself is never changed
-  let layer = null;
+  // ---------- drawn above the page, so the page itself is never changed
+  const NIGHT = "#0d1136", BLUE = "#2036f5", FONT = "WebScrapLetters,'Segoe UI Variable Display',system-ui,sans-serif", PLAIN = "'Segoe UI Variable Text',system-ui,sans-serif";
+  const STUCK = "border:3px solid #fff;box-shadow:0 1px 3px rgba(13,17,54,.35),0 8px 22px rgba(13,17,54,.22)";
+  const KEYS = [["Click", "to snip", "#ff9edb"], ["Shift", "for less", "#cdfb3e"], ["↑", "for more", "#ffe14d"], ["Esc", "when done", "#8fd3ff"]];
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let layer = null, marked = null, hovered = null, bar = null, tag = null, snips = [], face = null;
   function clearOutlines() { layer?.remove(); layer = null; }
   const make = (style, ...inside) => {
     const node = document.createElement("div");
@@ -12,35 +16,109 @@
     node.append(...inside);
     return node;
   };
-  const KEYS = [["Click", "to pick"], ["Shift", "for less"], ["↑", "for more"], ["Esc", "when done"]];
+  const drawing = (name, attributes, ...inside) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+    Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, value));
+    node.append(...inside);
+    return node;
+  };
   function logo() {
-    const shape = (tag, attributes) => {
-      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-      Object.entries(attributes).forEach(([name, value]) => node.setAttribute(name, value));
-      return node;
-    };
-    const mark = shape("svg", { viewBox: "0 0 128 128", width: 30, height: 30, fill: "none", stroke: "#2036f5", "stroke-width": 12, "stroke-linecap": "round", "stroke-linejoin": "round" });
-    mark.append(shape("path", { d: "M8 56.8C5.7 33.7 20.7 14.9 43.7 12L74.3 8.2C98.5 5.2 117.5 20.6 119.6 44.8L121.2 64.2C123.4 89.6 106.8 111 81.6 115.1L54.5 119.5C31.6 123.3 13.3 109.3 11 86.2Z", fill: "#ff9edb", stroke: "none" }), shape("path", { d: "M42 43v14", "stroke-width": 17 }),
-      shape("path", { d: "M77 50c5-9 16-11 23-4M41 81v2c0 12 5 19 14 19s14-7 14-18v-4 4c0 10 6 16 15 15s13-8 12-19v-2" }));
+    const mark = drawing("svg", { viewBox: "-8 -8 144 144", width: 42, height: 42, fill: "none", stroke: BLUE, "stroke-width": 12, "stroke-linecap": "round", "stroke-linejoin": "round" },
+      drawing("path", { d: "M8 56.8C5.7 33.7 20.7 14.9 43.7 12L74.3 8.2C98.5 5.2 117.5 20.6 119.6 44.8L121.2 64.2C123.4 89.6 106.8 111 81.6 115.1L54.5 119.5C31.6 123.3 13.3 109.3 11 86.2Z", fill: "#ff9edb", stroke: "#fff", "stroke-width": 15, "paint-order": "stroke" }),
+      drawing("path", { d: "M42 43v14", "stroke-width": 17 }), drawing("path", { d: "M77 50c5-9 16-11 23-4M41 81v2c0 12 5 19 14 19s14-7 14-18v-4 4c0 10 6 16 15 15s13-8 12-19v-2" }));
+    mark.style.cssText = "display:block;flex:none;margin:-14px 0 -8px;transform:rotate(-8deg)";
     return mark;
   }
-  function outline(elements, message, keys = []) {
-    clearOutlines();
+  // Two halves that can snip. Each is a handle and a blade.
+  function scissors() {
+    const half = (flip) => {
+      const turn = drawing("g", {}, drawing("path", { d: "M50 50l39 23.500", stroke: "#fff", "stroke-width": 11 }), drawing("path", { d: "M34.500 38L52 51", stroke: BLUE, "stroke-width": 10 }), drawing("circle", { cx: 24, cy: 31, r: 12.5, stroke: BLUE, "stroke-width": 10 }));
+      turn.style.transformOrigin = "52px 50px";
+      snips.push(turn);
+      return drawing("g", flip ? { transform: "matrix(1 0 0 -1 0 100)" } : {}, turn);
+    };
+    snips = [];
+    const svg = drawing("svg", { viewBox: "0 0 100 100", width: 26, height: 26, fill: "none", "stroke-linecap": "round" }, half(false), half(true));
+    svg.style.cssText = "display:block;flex:none";
+    return svg;
+  }
+  function openLayer() {
+    if (layer?.isConnected) return;
     layer = document.createElement("div");
-    layer.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none";
-    const inside = layer.attachShadow({ mode: "closed" });
+    layer.style.cssText = "all:initial;display:contents";
+    // Colours go on like a highlighter, so the page stays readable. Lines and labels go on top.
+    const sheet = (more) => make(`position:fixed;inset:0;z-index:2147483647;pointer-events:none;${more}`);
+    const colours = sheet("mix-blend-mode:multiply"), lines = sheet("");
+    [marked, hovered] = [0, 1].map(() => ({ colours: make(""), lines: make("") }));
+    bar = make(`display:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);flex-wrap:wrap;align-items:center;justify-content:center;gap:9px 15px;box-sizing:border-box;width:max-content;max-width:94vw;padding:13px 20px 14px 14px;border-radius:26px 22px 28px 23px;background:${NIGHT};color:#fff;font:900 17px/1.2 ${FONT};${STUCK}`);
+    tag = make(`display:none;position:fixed;left:0;top:0;align-items:center;gap:7px;max-width:260px;padding:5px 13px 6px 8px;border-radius:6px 17px 18px 16px;color:${NIGHT};font:900 17px/1.2 ${FONT};white-space:nowrap;${STUCK}`);
+    colours.append(marked.colours, hovered.colours);
+    lines.append(marked.lines, hovered.lines, bar, tag);
+    layer.attachShadow({ mode: "closed" }).append(colours, lines);
+    document.documentElement.append(layer);
+  }
+  // The place for a name: right after the words, or in the corner of a photo.
+  function beside(el, r, photo) {
+    const words = document.createRange();
+    words.selectNodeContents(el);
+    const end = words.getBoundingClientRect().right || r.right;
+    const left = photo ? r.left + 9 : end + 7, top = photo ? r.top + 9 : r.top + Math.min(r.height / 2, 26) - 13;
+    return `position:fixed;left:${Math.max(4, Math.min(left, innerWidth - 90))}px;top:${Math.max(4, top)}px;`;
+  }
+  // Something that will be cut has a dashed line around it. Something that has been cut is coloured in, with its name beside the first one.
+  function around(elements, color, cut, name = "") {
+    const colours = [], lines = [];
+    const photo = elements.length > 0 && (elements[0].matches("img, picture, video") || !textOf(elements[0]));
     for (const el of elements.slice(0, 500)) {
       const r = el.getBoundingClientRect();
       if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
-      inside.append(make(`position:fixed;left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 4}px;height:${r.height + 4}px;border:2px solid #2036f5;border-radius:7px;background:rgba(255,158,219,.36)`));
+      const place = `position:fixed;box-sizing:border-box;left:${r.left - 5}px;top:${r.top - 3}px;width:${r.width + 10}px;height:${r.height + 6}px;border-radius:9px 11px 8px 10px;`;
+      if (!photo) colours.push(make(`${place}background:${color}${cut ? "" : "99"}`));
+      lines.push(make(place + (!cut ? `border:2.5px dashed ${BLUE};box-shadow:0 0 0 2px #fff` : photo ? `border:5px solid ${color};box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #fff` : `border:1.5px solid ${color}`)));
+      if (name && lines.length === 1) lines.push(make(`${beside(el, r, photo)}max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 9px 2px;border-radius:9px 11px 8px 10px;background:${color};color:${NIGHT};font:700 13px/1.3 ${PLAIN};transform:rotate(-3deg);border:3px solid #fff;box-shadow:0 1px 3px rgba(13,17,54,.4)`, name));
     }
-    if (message) {
-      const hints = keys.map(([key, use]) => make("display:flex;align-items:center;gap:6px;font-weight:400;white-space:nowrap", make("background:#ff9edb;color:#0d1136;font-weight:600;line-height:22px;padding:0 8px;border-radius:7px", key), use));
-      inside.append(make("position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;box-sizing:border-box;width:max-content;max-width:94vw;padding:10px 18px 10px 12px;border-radius:20px;background:#0d1136;color:#eef0ff;font:600 14px/1.4 'Segoe UI Variable Text',system-ui,sans-serif;box-shadow:0 14px 40px rgba(13,17,54,.4)",
-        make("display:flex;align-items:center;gap:11px", logo(), message), ...hints));
-    }
-    document.documentElement.append(layer);
+    return { colours, lines };
   }
+  function show(place, ...groups) {
+    place.colours.replaceChildren(...groups.flatMap((g) => g.colours));
+    place.lines.replaceChildren(...groups.flatMap((g) => g.lines));
+  }
+  function say(message, keys = []) {
+    bar.style.display = message ? "flex" : "none";
+    bar.replaceChildren(make("display:flex;align-items:center;gap:12px", logo(), message),
+      ...keys.map(([key, use, color]) => make("display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:15px", make(`padding:2px 9px 4px;border-radius:9px 11px 8px 10px;background:${color};color:${NIGHT};box-shadow:0 3px 0 rgba(255,255,255,.28)`, key), use)));
+  }
+  // The scissors and what they are about to cut, next to the mouse.
+  function follow(x, y, color, ...words) {
+    if (words.length) {
+      tag.style.display = "flex";
+      tag.style.background = color;
+      tag.replaceChildren(scissors(), ...words);
+    }
+    const { offsetWidth: w, offsetHeight: h } = tag;
+    tag.style.transform = `translate(${Math.min(x + 15, innerWidth - w - 6)}px,${y + 20 + h > innerHeight ? y - h - 12 : y + 20}px) rotate(-2deg)`;
+  }
+  function snip(x, y, color) {
+    if (calm()) return;
+    snips.forEach((half) => half.animate([{ transform: "rotate(0)" }, { transform: "rotate(-26deg)" }, { transform: "rotate(0)" }], { duration: 230 }));
+    for (let i = 0; i < 12; i++) {
+      const bit = make(`position:fixed;left:${x}px;top:${y}px;width:9px;height:12px;border-radius:${["2px", "50%", "2px 9px"][i % 3]};background:${i % 4 ? color : BLUE}`);
+      const angle = (i / 12) * Math.PI * 2, far = 34 + Math.random() * 46;
+      tag.after(bit);
+      bit.animate([{ transform: "scale(.4)" }, { transform: `translate(${Math.cos(angle) * far}px,${Math.sin(angle) * far - 18}px) rotate(${angle * 200}deg)`, offset: 0.5 }, { transform: `translate(${Math.cos(angle) * far * 1.2}px,${Math.sin(angle) * far + 46}px) rotate(${angle * 340}deg)`, opacity: 0 }],
+        { duration: 620 + Math.random() * 260, easing: "cubic-bezier(.15,.7,.5,1)" }).onfinish = () => bit.remove();
+    }
+  }
+  // Our letters, sent by the panel. Pages can block font files, but not a font that is already here.
+  function lend(letters) {
+    if (face || !letters) return;
+    try {
+      face = new FontFace("WebScrapLetters", Uint8Array.from(atob(letters), (c) => c.charCodeAt(0)).buffer, { weight: "900" });
+      document.fonts.add(face);
+      face.load().catch(() => {});
+    } catch { face = null; }
+  }
+  function takeBack() { if (face) document.fonts.delete(face); face = null; }
 
   // ---------- selectors
   const dotted = (names) => names.map((c) => `.${CSS.escape(c)}`).join("");
@@ -131,6 +209,7 @@
 
   // ---------- picking
   let picking = false, target = null, narrow = false, lifted = 0, selector = "", matches = [];
+  let picks = [], next = "#ff9edb", mouse = [0, 0], searched = 0; // picks: the columns so far, each with its colour and what it matches
   function under(x, y) {
     let stack = document.elementsFromPoint(x, y);
     // Cards are often covered by an empty link. Look through it to the text or image below.
@@ -152,28 +231,51 @@
     const mixed = [...title.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim());
     return mixed && textOf(title).length < 300 && !guessName([textOf(el)], { names: [el.getAttribute("class") || ""] }) ? title : el;
   }
+  function drawPicks() {
+    openLayer();
+    show(marked, ...picks.map((p) => around(p.found, p.color, true, p.name)));
+  }
+  function findPicks() {
+    searched = Date.now();
+    for (const p of picks) p.found = all(p.selector);
+  }
+  function nothingHere() {
+    openLayer();
+    show(hovered);
+    tag.style.display = "none";
+  }
   function draw() {
     let el = narrow ? target : whole(target);
     for (let i = 0; i < lifted && up(el) && up(el) !== document.body; i++) el = up(el);
-    if (!el || el === document.documentElement || el === document.body) return;
+    if (!el || el === document.documentElement || el === document.body) { nothingHere(); return; }
     selector = selectorFor(el, narrow);
     refreshRoots();
     matches = all(selector);
-    outline(matches, `${matches.length} matching`, KEYS);
+    drawPicks();
+    show(hovered, around(matches, next, false));
+    follow(...mouse, next, `×${matches.length}`);
     return el;
   }
   const block = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
   function onMove(e) {
-    const el = under(e.clientX, e.clientY);
-    if (el === target && e.shiftKey === narrow) return;
+    mouse = [e.clientX, e.clientY];
+    const el = under(...mouse);
+    if (el === target && e.shiftKey === narrow) { if (layer) follow(...mouse); return; }
     if (el !== target) lifted = 0;
     target = el;
     narrow = e.shiftKey;
     draw();
   }
+  // The mouse left the page, or went into a frame, which draws its own outlines.
+  function onLeave(e) {
+    if (e.relatedTarget && !e.relatedTarget.matches?.("iframe, frame")) return;
+    target = null;
+    nothingHere();
+  }
   function onClick(e) {
     block(e);
-    target = under(e.clientX, e.clientY) || target;
+    mouse = [e.clientX, e.clientY];
+    target = under(...mouse) || target;
     narrow = e.shiftKey;
     const el = draw();
     if (!el) return;
@@ -184,7 +286,9 @@
       selector, mode: image ? "image" : "text",
       name: image ? "Image" : columnHead(el) || guessName([value], { names, heading: !!el.closest("h1,h2,h3,h4,h5,h6") }) || linkName() || (isPerson(el) ? "Author" : "") || plainName(el) || (el.closest("a") ? "Title" : ""),
     };
-    outline(matches, `${field.name || "Column"} added, ${matches.length} ${matches.length === 1 ? "match" : "matches"}. Pick something else, or finish.`, KEYS.slice(3));
+    const taken = picks.find((p) => p.selector === selector);
+    follow(...mouse, taken?.color || next, make(`font:700 14px/1.3 ${PLAIN};overflow:hidden;text-overflow:ellipsis`, field.name || "Column"), taken ? "is already yours" : `×${matches.length} snipped!`);
+    snip(...mouse, taken?.color || next);
     chrome.runtime.sendMessage({ type: "picked", field }).catch(() => {});
   }
   function onKey(e) {
@@ -195,16 +299,31 @@
   }
   function onKeyUp(e) { if (e.key === "Shift") { narrow = false; draw(); } }
 
-  const events = [["mousemove", onMove], ["click", onClick], ["keydown", onKey], ["keyup", onKeyUp],
+  const events = [["mousemove", onMove], ["mouseout", onLeave], ["click", onClick], ["keydown", onKey], ["keyup", onKeyUp],
     ...["mousedown", "mouseup", "pointerdown", "pointerup", "auxclick", "dblclick", "touchstart", "touchend"].map((n) => [n, block])];
-  const onScroll = () => { if (target) draw(); };
-  function start() {
+  // Lists can grow while scrolling, so look for new matches now and then.
+  const onScroll = () => {
+    if (Date.now() - searched > 500) findPicks();
+    if (target) draw(); else drawPicks();
+  };
+  // The columns that were picked so far, and the colour for the next one.
+  function marks(list, color) {
+    refreshRoots();
+    picks = list;
+    next = color;
+    findPicks();
+    drawPicks();
+    show(hovered);
+  }
+  function start(list, color, letters) {
     if (picking) return;
     picking = true;
     target = null;
+    lend(letters);
+    marks(list, color);
     events.forEach(([name, fn]) => addEventListener(name, fn, { capture: true, passive: false }));
     addEventListener("scroll", onScroll, { capture: true, passive: true });
-    if (window === window.top) outline([], "Click the data you want", KEYS.slice(3));
+    if (window === window.top) say("Click what you want", KEYS);
   }
   function stop() {
     if (picking) {
@@ -213,16 +332,20 @@
     }
     picking = false;
     clearOutlines();
+    takeBack();
   }
-  function showList(key) {
+  function showList(key, letters) {
     refreshRoots();
     const list = findLists().find((l) => l.key === key);
     if (!list) return false;
     const elements = list.items.flat();
     elements[0].scrollIntoView({ block: "center", behavior: "instant" });
-    outline(elements, `${list.items.length} items found here`);
-    setTimeout(clearOutlines, 2500);
+    lend(letters);
+    openLayer();
+    show(hovered, around(elements, "#ff9edb", false));
+    say(`${list.items.length} items, right here`);
+    setTimeout(() => { if (!picking) { clearOutlines(); takeBack(); } }, 2500);
     return true;
   }
-  globalThis.__webscrapPicker = { start, stop, showList };
+  globalThis.__webscrapPicker = { start, stop, marks, showList };
 })();

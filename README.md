@@ -1,124 +1,124 @@
 <p align="center">
-  <img src="docs/banner.svg" width="860" alt="WebScrap">
-</p>
-
-<h3 align="center">Click one thing on a web page. Get all of them in a file.</h3>
-
-<p align="center">
-  A Chrome extension that turns the page you have open into rows and columns,<br>
-  then saves them as CSV, Excel, PDF, Markdown, JSON, text or HTML.
+  <img src="docs/banner.svg" width="860" alt="WebScrap. Click it, snip it, keep it.">
 </p>
 
 <p align="center">
-  <a href="../../archive/refs/heads/main.zip"><img src="docs/download.svg" height="54" alt="Download WebScrap"></a>
+  <b>hi, i'm WebScrap.</b> i live in Chrome and i turn websites into spreadsheets.<br>
+  click one thing you want and i snip every single one like it. no code, no copy-paste, no sign-up.
 </p>
 
 <p align="center">
-  <a href="#install">Install</a> &nbsp;·&nbsp;
-  <a href="#use-it">Use it</a> &nbsp;·&nbsp;
-  <a href="#add-the-python-backup">Python backup</a> &nbsp;·&nbsp;
-  <a href="#limits">Limits</a> &nbsp;·&nbsp;
-  <a href="#privacy">Privacy</a>
+  <a href="../../archive/refs/heads/main.zip"><img src="docs/download.svg" alt="download me"></a>
+</p>
+
+<p align="center">
+  <a href="#install-me"><img src="docs/h-install.svg" height="42" alt="install me"></a>
+  <a href="#how-to-scrape"><img src="docs/h-scrape.svg" height="42" alt="how to scrape"></a>
+  <a href="#python-backup"><img src="docs/h-python.svg" height="42" alt="my python backup"></a><br>
+  <a href="#cant-do"><img src="docs/h-limits.svg" height="42" alt="stuff i can't do"></a>
+  <a href="#your-data"><img src="docs/h-privacy.svg" height="42" alt="your data stays yours"></a>
 </p>
 
 <br>
 
-<p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/pick-dark.png">
-  <img src="docs/pick-light.png" alt="A demo plant shop with every plant name outlined. Beside it, the WebScrap panel lists four picked columns: title, size, image and price, with 24 matches each.">
-</picture>
+<p align="center">
+  <img src="docs/demo.gif" alt="A stop-motion demo on a plant shop page. One click on a plant name marks all 24 names, the next clicks mark every price and photo, and WebScrap turns them into a table with 24 rows.">
 </p>
 
-## Click one, get them all
+<h3><a name="click-one"></a><img src="docs/h-click-one.svg" alt="click one. get them all."></h3>
 
-Click a product name and WebScrap finds every other name on the page. Click a price and it becomes the next column. Each product ends up as one row, even when some of them have no price or photo.
+you click **one** plant name, i find all 24. you click a price, and that's your next column. every product gets its own row, even the messy ones with no price or no photo.
 
-Don't want to pick? It finds the main list on the page by itself, so you can just press **Scrape**.
+can't be bothered to click? fair. i spot the main list on the page by myself, so just hit **scrape it**.
 
-## Check it before you save it
+<br>
 
-<p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/table-dark.png">
-  <img src="docs/table-light.png" alt="The data page showing 7 of 24 rows that contain the word plant, sorted by price from high to low.">
-</picture>
+<h3><a name="the-haul"></a><img src="docs/h-haul.svg" alt="check the haul"></h3>
+
+<p align="center">
+  <img src="docs/haul.png" alt="Two pictures of the data page. In the table, a search for plant shows 7 of 24 rows, sorted by price. In the photo dump, each plant is an instant photo with its name, price and size.">
 </p>
 
-Search the rows, sort them and hide the columns you don't need. Your file holds only what you kept. You can also copy the rows straight into Excel or Google Sheets.
+search it, sort it, hide the columns you don't need. your file gets only what you kept. or copy the rows and paste them straight into Excel or Google Sheets.
 
-<p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/cards-dark.png">
-  <img src="docs/cards-light.png" alt="The same data as cards, each with a photo, name, size and price.">
-</picture>
+got photos? switch to **photo dump** and scroll through them.
+
+then take it home as CSV, Excel, PDF, Markdown, JSON, text or HTML.
+
+<br>
+
+<h3><a name="hard-to-get"></a><img src="docs/h-plans.svg" alt="when a site plays hard to get"></h3>
+
+<p align="center">
+  <img src="docs/plans.png" alt="A price list that is one big picture. Plan A and plan B found nothing in it, so plan C, the Python backup, is running. At the end, WebScrap has read 15 lines from it.">
 </p>
 
-If your data has photos, switch to cards to look through them.
+that price list? one big picture. zero words to copy. i still got every line, no cap.
 
-## When one way fails, it tries the next
+because i always have a plan b. and a plan c. and a plan d:
 
-<p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/backup-dark.png">
-  <img src="docs/backup-light.png" alt="Left: reading the page and its background data found nothing, so the Python backup is running. Right: 15 rows saved from the same page.">
-</picture>
-</p>
-
-The page here is a price list drawn as an image, so it has no text to copy. WebScrap still got every line. It works through four ways of reading a page and stops at the first one that finds something:
-
-1. **The page itself.** It scrolls to the end, presses "Load more" and can follow "Next" pages.
-2. **Background data.** It looks through what the page downloads to build itself.
-3. **The Python backup.** It opens the page again in its own Chrome window.
-4. **The words on screen.** It takes screenshots and reads the text in them.
-
-The first two work straight away. The other two need the [Python backup](#add-the-python-backup).
-
-## What it can collect
-
-| Choose | You get |
+| my plan | what i do |
 |---|---|
-| **Items** | Products, posts, search results and other lists, one row each |
-| **Pick from page** | What you click, and everything like it |
-| **Tables** | Every table, with merged cells filled in |
-| **Page text** and **Headings** | The words of the page, without its menus |
-| **Links** and **Image links** | Their text and full addresses |
-| **Emails, phones** | The contact details shown on the page |
-| **Page details** | Title, author, date and price |
-| **Background data** | The data that the page downloads |
-| **Text in images** | The words in pictures (needs the Python backup, English only) |
+| ![plan a](docs/labels/plan-a.svg) | i read the page. i scroll to the end, press "load more" and can follow the "next" pages. |
+| ![plan b](docs/labels/plan-b.svg) | i check the data the site loads in the background. |
+| ![plan c](docs/labels/plan-c.svg) | i call my [python backup](#python-backup), and it opens the page in its own Chrome window. |
+| ![plan d](docs/labels/plan-d.svg) | i take screenshots and read the words in them. |
 
-## Install
+i stop at the first plan that finds something. a and b work straight away. c and d need the [python backup](#python-backup).
 
-1. [Download the project](../../archive/refs/heads/main.zip) and unzip it.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and choose the **`webscrap-extension`** folder. It's inside the folder you unzipped.
-4. Click the puzzle piece in Chrome's toolbar and pin WebScrap.
+<br>
 
-Keep the folder afterwards, because Chrome runs the extension from it. It works in Microsoft Edge too: use `edge://extensions` instead.
+<h3><a name="stuff-i-grab"></a><img src="docs/h-grab.svg" alt="stuff i grab"></h3>
+
+| you pick | you get |
+|---|---|
+| ![items](docs/labels/items.svg) | products, posts, search results and other lists, one row each |
+| ![snip from page](docs/labels/snip-from-page.svg) | whatever you click, plus everything like it |
+| ![tables](docs/labels/tables.svg) | every table, with merged cells filled in |
+| ![page text](docs/labels/page-text.svg) ![headings](docs/labels/headings.svg) | the words on the page, minus its menus |
+| ![links](docs/labels/links.svg) ![image links](docs/labels/image-links.svg) | their text and full addresses |
+| ![contacts](docs/labels/contacts.svg) | the emails and phone numbers shown on the page |
+| ![page details](docs/labels/page-details.svg) | title, author, date and price |
+| ![background data](docs/labels/background-data.svg) | what the site loads behind the scenes |
+| ![text in images](docs/labels/text-in-images.svg) | the words inside pictures. needs the python backup, English only |
+
+<br>
+
+<h3><a name="install-me"></a><img src="docs/h-install.svg" alt="install me"></h3>
+
+1. [download me](../../archive/refs/heads/main.zip) and unzip the file.
+2. open `chrome://extensions` and switch on **Developer mode**.
+3. click **Load unpacked** and pick the **`webscrap-extension`** folder. it's inside the folder you unzipped.
+4. click the puzzle piece in Chrome's toolbar and pin me.
+
+keep that folder, because Chrome runs me from it. i work in Microsoft Edge too: go to `edge://extensions` instead.
 
 > [!TIP]
-> If Chrome says **Manifest file is missing**, you chose the outer folder. Go one level deeper and choose `webscrap-extension`.
+> Chrome says **Manifest file is missing**? you picked the outer folder. go one level deeper and pick `webscrap-extension`.
 
-## Use it
+<br>
 
-1. Open a web page and click the WebScrap icon.
-2. Tick what you want, or press **Pick from page** and click the data you need.
-3. Choose how much to read and the file type.
-4. Press **Scrape**, and keep the tab in front until it finishes.
+<h3><a name="how-to-scrape"></a><img src="docs/h-scrape.svg" alt="how to scrape"></h3>
 
-## Add the Python backup
+1. open a website and click my icon.
+2. tick what you want, or hit **snip from page** and click the stuff you need.
+3. choose how deep to go, and the file type.
+4. hit **scrape it**, and stay on that tab until i'm done.
 
-This part is optional and works on Windows only.
+<br>
 
-1. Install [Python](https://www.python.org/downloads/) 3.9 or newer.
-2. Double-click `install.bat` in the `webscrap-python` folder. Windows may ask you to confirm, because the file came from the internet.
-3. In WebScrap, press **Check again** under **Python backup**.
+<h3><a name="python-backup"></a><img src="docs/h-python.svg" alt="my python backup"></h3>
 
-This copies the backup to a `.webscrap` folder in your user folder and registers it with Chrome and Edge. To remove it, run `uninstall.bat`.
+this one's optional, and Windows only. it's how i do plan c and plan d.
+
+1. get [Python](https://www.python.org/downloads/) 3.9 or newer.
+2. double-click `install.bat` in the `webscrap-python` folder. Windows may ask you to confirm, because the file came from the internet.
+3. open me and hit **check again** under **python's got your back**.
+
+it copies itself to a `.webscrap` folder in your user folder and registers itself with Chrome and Edge. changed your mind? run `uninstall.bat`.
 
 <details>
-<summary><b>Run the backup without the extension</b></summary>
+<summary><b>run it without the extension</b></summary>
 
 <br>
 
@@ -126,37 +126,50 @@ This copies the backup to a `.webscrap` folder in your user folder and registers
 python webscrap-python/webscrap.py https://quotes.toscrape.com --get items --as csv
 ```
 
-Add `--help` to see every option. Text in images only works in the copy that `install.bat` sets up, because Windows blocks part of a freshly downloaded one.
+add `--help` to see every option. reading text in images only works in the copy that `install.bat` sets up, because Windows blocks part of a freshly downloaded one.
 
 </details>
 
-## Limits
+<br>
 
-- **No scraper works on every website.** If a site refuses to show a page, WebScrap stops and tells you.
-- **Sign-ins and "are you human?" checks are yours to do.** WebScrap doesn't get around them.
-- **Very long pages stop after 4 minutes.** WebScrap keeps what it found and tells you that there may be more.
-- **You are responsible for what you collect.** Check a website's terms first, and take care with personal data and copyrighted content.
+<h3><a name="cant-do"></a><img src="docs/h-limits.svg" alt="stuff i can't do"></h3>
 
-## Privacy
+keeping it real with you:
 
-Your data stays on your computer. WebScrap has no account, no tracking and no server.
-
-It needs access to all websites so that it can work on any page. While its panel is open, it reads the page in front to show what it found. Photos on the data page load from the website they came from.
-
-## How it's built
-
-Plain JavaScript and Python, with no other packages to install. The extension and the backup share the same code for reading pages.
-
-| File | What it does |
-|---|---|
-| [`engine.js`](webscrap-extension/engine.js) | Finds the lists, tables and text in a page |
-| [`picker.js`](webscrap-extension/picker.js) | Turns one click into a whole column |
-| [`capture.js`](webscrap-extension/capture.js) | Keeps the data that a page downloads |
-| [`scraper.js`](webscrap-extension/scraper.js) | Tries the four ways in order |
-| [`panel.js`](webscrap-extension/panel.js) and [`results.js`](webscrap-extension/results.js) | The side panel and the data page |
-| [`formats.js`](webscrap-extension/formats.js) | Writes the seven file types |
-| [`webscrap-python/`](webscrap-python) | The backup, which also works by itself |
+- **no scraper works on every website.** if a site won't show me a page, i stop and tell you.
+- **sign-ins and "are you human?" checks are yours to do.** i don't sneak past them.
+- **super long pages stop after 4 minutes.** you keep everything i found, and i tell you there may be more.
+- **you're responsible for what you grab.** check the website's terms first, and be careful with personal info and copyrighted stuff.
 
 <br>
 
-<p align="center"><sub>The shop in these pictures is a demo made for this page.</sub></p>
+<h3><a name="your-data"></a><img src="docs/h-privacy.svg" alt="your data stays yours"></h3>
+
+it all stays on your computer. no account, no tracking, no server.
+
+i do need access to all websites, so i can work on whichever page you open. while my panel is open, i read the page in front to show you what's on it. photos on the data page load from the website they came from.
+
+<br>
+
+<h3><a name="made-of"></a><img src="docs/h-made-of.svg" alt="what i'm made of"></h3>
+
+plain JavaScript and Python, with nothing else to install. even my font is homemade.
+
+| file | what it does |
+|---|---|
+| [`engine.js`](webscrap-extension/engine.js) | finds the lists, tables and text in a page |
+| [`picker.js`](webscrap-extension/picker.js) | turns one click into a whole column |
+| [`capture.js`](webscrap-extension/capture.js) | keeps the data that a page downloads |
+| [`scraper.js`](webscrap-extension/scraper.js) | runs plan a to plan d, in order |
+| [`panel.js`](webscrap-extension/panel.js) and [`results.js`](webscrap-extension/results.js) | the side panel and the data page |
+| [`ui.css`](webscrap-extension/ui.css), [`brand.svg`](webscrap-extension/brand.svg) and [`fonts/`](webscrap-extension/fonts) | the paper, the stickers and my handwriting |
+| [`formats.js`](webscrap-extension/formats.js) | writes the seven kinds of file |
+| [`webscrap-python/`](webscrap-python) | the backup, which also works by itself |
+
+<br>
+
+<p align="center">
+  <img src="docs/bye.svg" width="860" alt="Thanks for scraping">
+</p>
+
+<p align="center"><sub>the plant shop in these pictures is a demo. please don't try to order the monstera.</sub></p>

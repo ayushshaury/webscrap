@@ -1,18 +1,13 @@
-// Shared by the side panel and the data page: icons, the big numbers, the face, menus and the list of file types.
+// Shared by the side panel and the data page: colours, icons, stickers, the character, menus and the list of file types.
 const UI = (() => {
   const FORMATS = {
     csv: ["CSV", "Opens in Excel and Google Sheets"], xlsx: ["Excel", "One sheet for each kind of data"],
     pdf: ["PDF", "For printing and sharing"], md: ["Markdown", "For notes and AI chats"],
-    json: ["JSON", "For code"], txt: ["Text", "Plain words, no layout"], html: ["HTML", "A page for any browser"],
+    json: ["JSON", "For the coders"], txt: ["Text", "Just words, no layout"], html: ["HTML", "A page for any browser"],
   };
-  // Drawn with the same line as the name: [width, path].
-  const DIGITS = {
-    0: [28, "M0 20a14 14 0 0 1 28 0v20a14 14 0 0 1-28 0z"], 1: [13, "M0 15 13 6v48"], 2: [28, "M1 19a13.200 13.200 0 1 1 23.300 8.600L1 54h27"],
-    3: [27, "M3 12.500A11.800 11.800 0 1 1 13 29a12.500 12.500 0 1 1-12 16"], 4: [29, "M21 54V6L0 41h29"], 5: [27, "M25 6H5L3.500 30A13.500 13.500 0 1 1 1 46"],
-    6: [28, "M20 6C8 12 0 24 0 40a14 14 0 1 0 14-14A14 14 0 0 0 0 40"], 7: [27, "M0 6h27L10 54"],
-    8: [27, "M13.500 6a11.500 11.500 0 1 0 0 23 11.500 11.500 0 1 0 0-23M13.500 29a12.500 12.500 0 1 0 0 25 12.500 12.500 0 1 0 0-25"],
-    9: [28, "M8 54c12-6 20-18 20-34A14 14 0 1 0 14 34a14 14 0 0 0 14-14"], ",": [4, "M4 53l-4 9"],
-  };
+  // A column keeps its colour everywhere: on the website, in the panel and on the data page.
+  const COLORS = ["#ff9edb", "#cdfb3e", "#ffe14d", "#8fd3ff", "#c3adff", "#ff8f4a"];
+  const color = (i) => COLORS[i % COLORS.length];
 
   // el("p", { className: "hint" }, "text", child). Text is never read as HTML.
   function el(tag, props = {}, ...children) {
@@ -26,42 +21,71 @@ const UI = (() => {
     node.append(...children);
     return node;
   }
-  const icon = (name) => svg("svg", { class: "icon", viewBox: "0 0 20 20", "aria-hidden": "true" }, svg("use", { href: `brand.svg#${name}` }));
+  const use = (name, attributes = {}) => svg("use", { href: `brand.svg#${name}`, ...attributes });
+  const icon = (name) => svg("svg", { class: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" }, use(name));
+  const sticker = (name) => svg("svg", { class: `sticker ${name}`, "aria-hidden": "true" }, use(`s-${name}`));
 
-  function number(value) {
-    let text = value.toLocaleString();
-    if (![...text].every((c) => DIGITS[c])) text = value.toLocaleString("en");
-    let x = 7;
-    const shapes = [...text].map((c) => {
-      const shape = svg("path", { transform: `translate(${x})`, d: DIGITS[c][1] });
-      x += DIGITS[c][0] + 18;
-      return shape;
-    });
-    return svg("svg", { viewBox: `0 -1 ${x - 11} 66`, role: "img", "aria-label": text, fill: "none", stroke: "currentColor", "stroke-width": 12, "stroke-linecap": "round", "stroke-linejoin": "round" }, ...shapes);
-  }
+  const still = () => document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Counts up or down to the number. null empties the place.
   function roll(place, to) {
     const from = place.shown || 0;
     place.shown = to;
     if (to === null) return place.replaceChildren();
-    if (to === from || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return place.replaceChildren(number(to));
+    const write = (n) => { place.textContent = Math.round(n).toLocaleString(); };
+    place.style.setProperty("--n", Math.max(from, to).toLocaleString().length);
+    if (to === from || still()) return write(to);
     const began = performance.now();
     const step = (now) => {
       if (place.shown !== to) return;
-      const part = Math.min(1, Math.max(0, (now - began) / 420));
-      place.replaceChildren(number(Math.round(from + (to - from) * (1 - (1 - part) ** 3))));
+      const part = Math.min(1, Math.max(0, (now - began) / 480));
+      write(from + (to - from) * (1 - (1 - part) ** 3));
       if (part < 1) requestAnimationFrame(step);
     };
-    place.replaceChildren(number(from || to));
+    write(from || to);
     requestAnimationFrame(step);
   }
 
   // The nearest element with data-mood decides how it looks: idle, look, work, happy, wink, sad or sleep.
-  const face = () => svg("svg", { class: "face", viewBox: "24 30 92 80", "aria-hidden": "true" }, svg("g", { class: "look" },
-    svg("g", { transform: "translate(43 50)" }, svg("path", { class: "eye" })),
-    svg("g", { transform: "translate(89 49)" }, svg("path", { class: "eye second" })),
-    svg("path", { class: "mouth", d: "M41 81v2c0 12 5 19 14 19s14-7 14-18v-4 4c0 10 6 16 15 15s13-8 12-19v-2" })));
+  const face = () => svg("svg", { class: "face", viewBox: "18 24 100 92", "aria-hidden": "true" },
+    svg("ellipse", { class: "cheek", cx: 30, cy: 73, rx: 9, ry: 5.5 }), svg("ellipse", { class: "cheek", cx: 108, cy: 72, rx: 9, ry: 5.5 }),
+    svg("g", { class: "look" },
+      svg("g", { transform: "translate(43 50)" }, svg("path", { class: "eye" })),
+      svg("g", { transform: "translate(89 49)" }, svg("path", { class: "eye second" })),
+      svg("path", { class: "mouth", d: "M41 81v2c0 12 5 19 14 19s14-7 14-18v-4 4c0 10 6 16 15 15s13-8 12-19v-2" })),
+    svg("g", { transform: "translate(33 70)" }, svg("path", { class: "tear" })),
+    svg("g", { class: "zzz" }, ...[[92, 34, 1], [105, 20, .8], [115, 8, .62]].map(([x, y, size]) => {
+      const z = svg("text", { x: x / size, y: y / size, transform: `scale(${size})` });
+      z.textContent = "z";
+      return z;
+    })));
+  const legs = () => [0, 1].map(() => svg("svg", { class: "leg", "aria-hidden": "true" }, use("leg")));
+  // Two halves that open and close.
+  const scissors = () => svg("svg", { class: "sticker snip", viewBox: "-8 -8 116 116", "aria-hidden": "true" },
+    ...["edge", "blade"].flatMap((part) => [use(part, { class: "half" }), svg("g", { transform: "matrix(1 0 0 -1 0 100)" }, use(part, { class: "half" }))]));
 
+  // Throws paper scraps in the air.
+  function party(place) {
+    if (still()) return;
+    const { left, top, width, height } = place.getBoundingClientRect();
+    for (let i = 0; i < 46; i++) {
+      const bit = el("i", { className: "bit", ariaHidden: "true" });
+      Object.assign(bit.style, { left: `${left + width * (0.15 + Math.random() * 0.7)}px`, top: `${top + height * 0.4}px`, background: color(i), borderRadius: ["2px", "50%", "2px 10px"][i % 3] });
+      document.body.append(bit);
+      const x = (Math.random() - 0.5) * width * 1.1, up = height * (0.5 + Math.random() * 1.1), turn = (Math.random() - 0.5) * 900;
+      bit.animate([
+        { transform: "scale(.3)" },
+        { transform: `translate(${x * 0.75}px, ${-up}px) rotate(${turn * 0.5}deg)`, offset: 0.32, easing: "cubic-bezier(.45, 0, .85, .6)" },
+        { transform: `translate(${x}px, ${260 + Math.random() * 260}px) rotate(${turn}deg)`, opacity: 0 },
+      ], { duration: 1500 + Math.random() * 900, easing: "cubic-bezier(.1, .75, .35, 1)" }).onfinish = () => bit.remove();
+    }
+  }
+
+  // A word on a piece of coloured paper.
+  function tag(text, i) {
+    const node = el("b", { className: "tag" }, text);
+    node.style.setProperty("--c", color(i));
+    return node;
+  }
   const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
   // Menus close after a click elsewhere, or with Esc.
@@ -75,6 +99,8 @@ const UI = (() => {
   });
 
   document.querySelectorAll("[data-icon]").forEach((node) => node.prepend(icon(node.dataset.icon)));
+  document.querySelectorAll("[data-sticker]").forEach((node) => node.prepend(sticker(node.dataset.sticker)));
   document.querySelectorAll("[data-face]").forEach((node) => node.append(face()));
-  return { FORMATS, el, icon, number, roll, plural };
+  document.querySelectorAll("[data-legs]").forEach((node) => node.append(...legs()));
+  return { FORMATS, color, el, svg, icon, sticker, scissors, tag, roll, party, plural };
 })();

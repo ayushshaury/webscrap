@@ -1,16 +1,22 @@
 const $ = (id) => document.getElementById(id);
-const { el, icon, plural } = UI;
+const { el, svg, icon, tag, color, plural } = UI;
 const boxes = [...document.querySelectorAll("#types input")];
 const NAMES = { items: "items", tables: "tables", text: "text", headings: "headings", links: "links", images: "image links", contacts: "emails or phones", details: "page details", data: "background data", screen: "text in images", custom: "picked data" };
 const COUNTED = { items: ["item", "items"], tables: ["table", "tables"], text: ["word", "words"], headings: ["heading", "headings"], links: ["link", "links"], images: ["image link", "image links"], contacts: ["email or phone", "emails and phones"] };
 const STEPS = { page: "Read the page", data: "Check its background data", python: "Use the Python backup", screen: "Read the words on screen" };
 // What the page itself is asking for, before any scraping.
 const TROUBLE = {
-  check: ["This page wants to check that you're human", "Complete the check on the page first."],
-  signin: ["This page needs you to sign in", "Sign in on the page first."],
-  pdf: ["This is a PDF, not a web page", "Save it with Chrome's download button."],
-  refused: ["The site refused to show this page", "There's nothing here to scrape."],
+  check: ["It wants proof you're human", "Do the check on the page first, then come back."],
+  signin: ["It wants you to sign in", "Do that on the page first, then come back."],
+  pdf: ["That's a PDF, bestie", "Not a web page, so save it with Chrome's download button."],
+  refused: ["We got ghosted", "The site refused to show this page, so there's nothing to scrape."],
 };
+// Errors in the character's own words. Screen readers hear the full message.
+const OOPS = [
+  [/^None of the methods/, "Tried everything. No luck.", "Every way of reading this page came back empty."],
+  [/^Stopped/, "Okay, I stopped", "Nothing was found before that, so nothing was saved."],
+  [/^No .+ found on this page/, "It's giving empty", null],
+];
 
 let tab = null, host = "", fields = [], lists = [], listAt = 0, wanted = "";
 let running = false, stopping = false, picking = false, backupReady = false, touched = false;
@@ -49,18 +55,18 @@ function card({ mood, number = null, label, line = "", progress = null }) {
 }
 function greet() {
   if (screenNow() !== "setup") return;
-  if (ours) return card({ mood: "happy", label: "Here's your data", line: "Go back to a website to collect more." });
-  if (!tab) return card({ mood: "sleep", label: "Open a website to start", line: "Chrome's own pages can't be scraped." });
-  if (picking) return card({ mood: "look", number: fields.length || null, label: !fields.length ? "Click the data you want" : fields.length === 1 ? "column picked" : "columns picked", line: fields.length ? "Click something else to add a column. Press Esc to finish." : "On the page, click a name, a price or a photo." });
-  if (!seen) return card({ mood: "look", label: "Looking at the page…", line: host });
-  if (!seen.ok) return card({ mood: "sad", label: "Chrome won't let extensions read this page", line: backupReady ? "Press Scrape to try the Python backup." : host });
+  if (ours) return card({ mood: "happy", label: "That's your haul!", line: "Go back to a website to grab more." });
+  if (!tab) return card({ mood: "sleep", label: "Wake me up with a website", line: "Open one to start. I can't scrape Chrome's own pages." });
+  if (picking) return card({ mood: "look", number: fields.length || null, label: !fields.length ? "Click what you want" : fields.length === 1 ? "column snipped" : "columns snipped", line: fields.length ? "Click something else to add a column. Press Esc when you're done." : "On the page, click a name, a price or a photo." });
+  if (!seen) return card({ mood: "look", label: "Scoping it out…", line: host });
+  if (!seen.ok) return card({ mood: "sad", label: "Chrome won't let me in", line: backupReady ? "Press Scrape it to try the Python backup." : "Extensions aren't allowed to read this page." });
   if (TROUBLE[seen.state]) return card({ mood: "sad", label: TROUBLE[seen.state][0], line: TROUBLE[seen.state][1] });
   const picked = Math.max(0, ...seen.fields);
-  if (picked) return card({ mood: "idle", number: picked, label: picked === 1 ? "row picked" : "rows picked", line: host });
+  if (picked) return card({ mood: "idle", number: picked, label: picked === 1 ? "row lined up" : "rows lined up", line: host });
   const count = (type) => (type === "items" ? lists[listAt]?.count : seen.counts[type]) || 0;
   const type = [...chosenTypes(), seen.suggest, ...Object.keys(COUNTED)].find(count);
-  if (!type) return card({ mood: "idle", label: "Nothing found yet", line: host });
-  card({ mood: "idle", number: count(type), label: `${COUNTED[type][count(type) === 1 ? 0 : 1]} on this page`, line: host });
+  if (!type) return card({ mood: "idle", label: "It's giving empty", line: `Nothing found on ${host} yet.` });
+  card({ mood: "idle", number: count(type), label: `${COUNTED[type][count(type) === 1 ? 0 : 1]} spotted`, line: host });
 }
 
 // ---------- remembering choices, per site
@@ -68,6 +74,7 @@ function greet() {
 const saveSite = () => chrome.storage.local.set({ [`site:${host}`]: { fields, types: boxes.filter((b) => b.checked).map((b) => b.value) } });
 const savePrefs = () => chrome.storage.local.set({ prefs: { format: radio("format"), reach: radio("reach"), maxPages: +$("maxPages").value || 10 } });
 
+let drawnFields = 0;
 function drawFields(counts = []) {
   $("fields").replaceChildren(...fields.map((f, i) => {
     const name = el("input", { type: "text", value: f.name, title: f.selector, ariaLabel: `Name of pick ${i + 1}` });
@@ -76,9 +83,14 @@ function drawFields(counts = []) {
     for (const [value, text] of [["text", "Text"], ["link", "Link"], ["image", "Image"]]) mode.add(new Option(text, value, false, f.mode === value));
     mode.onchange = () => { f.mode = mode.value; saveSite(); };
     const remove = el("button", { type: "button", ariaLabel: `Remove ${f.name}` }, icon("close"));
-    remove.onclick = () => { fields.splice(i, 1); saveSite(); drawFields(); look(); };
-    return el("div", { className: "field" }, name, mode, el("output", {}, (counts[i] ?? "").toLocaleString()), remove);
+    remove.onclick = () => { fields.splice(i, 1); saveSite(); drawFields(); showPicks(); look(); };
+    const strip = el("div", { className: "field" }, name, mode, el("output", {}, (counts[i] ?? "").toLocaleString()), remove);
+    strip.style.setProperty("--c", color(i));
+    // Only new ones land with a bounce.
+    if (i < drawnFields) strip.style.animation = "none";
+    return strip;
   }));
+  drawnFields = fields.length;
 }
 function drawList() {
   const list = lists[listAt];
@@ -152,14 +164,19 @@ async function inPicker(name, args = []) {
   await chrome.scripting.executeScript({ target, files: ["engine.js", "picker.js"] });
   await chrome.scripting.executeScript({ target, func: (n, a) => globalThis.__webscrapPicker?.[n](...a), args: [name, args] });
 }
+// Websites can't read the extension's files, so the page gets our letters from here.
+const letters = fetch("fonts/scrappy-black.woff2").then((r) => r.arrayBuffer()).then((b) => btoa(String.fromCharCode(...new Uint8Array(b)))).catch(() => "");
+// Every column in its own colour, and the colour of the next one.
+const picks = () => [fields.map((f, i) => ({ selector: f.selector, name: f.name, color: color(i) })), color(fields.length)];
+const showPicks = () => { if (picking) inPicker("marks", picks()).catch(() => {}); };
 async function setPicking(on) {
   if (on === picking) return;
   notice("");
-  try { await inPicker(on ? "start" : "stop"); picking = on; } catch {
+  try { await inPicker(on ? "start" : "stop", on ? [...picks(), await letters] : []); picking = on; } catch {
     picking = false;
-    if (on) notice("Chrome doesn't let extensions pick data on this page.");
+    if (on) notice("Chrome doesn't let me snip on this page.");
   }
-  $("pick").lastElementChild.textContent = picking ? "Done picking" : "Pick from page";
+  $("pick").lastElementChild.textContent = picking ? "Done snipping" : "Snip from page";
   // While picking, only the picks show, right below the card.
   document.body.classList.toggle("picking", picking);
   if (picking) scrollTo(0, 0); else $("pick").scrollIntoView({ block: "center" });
@@ -176,6 +193,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     if (fields.length === 1) boxes.forEach((b) => (b.checked = false)); // picking replaces the automatic choice
     touched = true;
     saveSite();
+    showPicks();
     look();
   }
 });
@@ -184,10 +202,10 @@ chrome.runtime.onMessage.addListener((message, sender) => {
 
 // Each way of reading the page is a step. Later ones only run when the earlier ones find nothing.
 function drawSteps() {
-  const words = { waiting: "Only if needed", active: "Working on it", done: "Done", skipped: "Skipped" };
+  const words = { waiting: "Only if we need it", active: "On it", done: "Done", skipped: "Skipped" };
   const icons = { done: "check", failed: "close" };
-  $("steps").replaceChildren(...steps.map((s) => {
-    const item = el("li", {}, el("span", { className: "dot" }, icons[s.state] ? icon(icons[s.state]) : null), el("b", {}, STEPS[s.id]),
+  $("steps").replaceChildren(...steps.map((s, i) => {
+    const item = el("li", {}, el("span", { className: "plan", ariaLabel: `Plan ${"ABCD"[i]}` }, "ABCD"[i], icons[s.state] ? icon(icons[s.state]) : null), el("b", {}, STEPS[s.id]),
       el("small", {}, s.why || (s.id === "python" && s.state === "waiting" && !backupReady ? "Not set up yet" : words[s.state])));
     item.dataset.state = s.state;
     return item;
@@ -206,7 +224,7 @@ function onReport(text, id, why) {
   const count = /[:,] ([\d.,'’\s\u00a0\u202f]+) rows/;
   const rows = +(text.match(count)?.[1].replace(/\D/g, "") || 0);
   const percent = text.match(/scrolling (\d+)%/)?.[1];
-  card({ mood: "work", number: rows || null, label: rows ? (rows === 1 ? "row so far" : "rows so far") : "Working on it", line: text.replace(count, ""), progress: percent ? +percent : -1 });
+  card({ mood: "work", number: rows || null, label: rows ? (rows === 1 ? "row so far" : "rows so far") : "On it!", line: text.replace(count, ""), progress: percent ? +percent : -1 });
 }
 
 async function scrape(work, ids) {
@@ -217,7 +235,7 @@ async function scrape(work, ids) {
   drawSteps();
   $("run").hidden = false;
   show("run");
-  card({ mood: "work", label: "Working on it", line: host, progress: -1 });
+  card({ mood: "work", label: "On it!", line: host, progress: -1 });
   try {
     await finish(await work({
       types: chosenTypes(), fields, listKey: lists[listAt]?.weak || wanted ? lists[listAt]?.key || "" : "",
@@ -230,22 +248,23 @@ async function scrape(work, ids) {
   refreshSoon(1500);
 }
 function start() {
-  if (!chosenTypes().length) { notice("Choose something to collect first."); return; }
+  if (!chosenTypes().length) { notice("Choose something to grab first."); return; }
   const types = chosenTypes();
   const ids = types.every((t) => t === "screen") ? ["screen"] : Object.keys(STEPS).filter((id) => id !== "data" || !types.includes("data"));
   scrape((options, report) => Scraper.run(tab, options, report), ids);
 }
 function startBackup() {
-  if (!chosenTypes().length) { notice("Choose something to collect first."); return; }
+  if (!chosenTypes().length) { notice("Choose something to grab first."); return; }
   scrape((options, report) => Scraper.runPython(tab, options, report), ["python"]);
 }
 
 function fail(message, tried = [], offerBackup = false) {
   const [first, ...rest] = message.split(/(?<=[.!?])\s+/);
+  const [, label = first.replace(/\.$/, ""), line = rest.join(" ")] = OOPS.find(([kind]) => kind.test(message)) || [];
   $("run").hidden = !tried.length;
   show("failed");
-  const more = !backupReady && tried.length ? "Setting up the Python backup gives it two more ways to try." : "";
-  card({ mood: "sad", label: first.replace(/\.$/, ""), line: rest.join(" ") || more });
+  const more = !backupReady && tried.length ? "Setting up the Python backup gives me two more ways to try." : "";
+  card({ mood: "sad", label, line: more || (line ?? message) });
   say(message, ...tried);
   $("retry").textContent = offerBackup ? "Use the Python backup" : "Try again";
   $("retry").onclick = offerBackup ? startBackup : start;
@@ -253,13 +272,13 @@ function fail(message, tried = [], offerBackup = false) {
 async function finish(data) {
   const missing = (data.missing || []).map((t) => NAMES[t]).join(", ");
   if (!data.sections.length) {
-    fail(`No ${missing} found on this page. ${backupReady ? "The Python backup may find more." : "Choose something else, or pick the data yourself."}`, [], backupReady && data.method === "page");
+    fail(`No ${missing} found on this page. ${backupReady ? "The Python backup may find more." : "Choose something else, or snip it yourself."}`, [], backupReady && data.method === "page");
     return;
   }
   await Store.save(data);
   const rows = data.sections.reduce((n, s) => n + s.rows.length, 0);
   const format = radio("format");
-  let label = rows === 1 ? "row saved" : "rows saved", line, saved;
+  let label = rows === 1 ? "row secured" : "rows secured", line, saved;
   if (format === "pdf") {
     await chrome.tabs.create({ url: chrome.runtime.getURL("results.html?print=1") });
     label = rows === 1 ? "row ready" : "rows ready";
@@ -273,45 +292,66 @@ async function finish(data) {
   const how = { data: "The page itself was unreadable, so this came from its background data.", python: "Collected by the Python backup.", screen: "Read from the screen, so check it for mistakes." }[data.method];
   const notes = [how, ...(data.notes || []), missing && `Not found: ${missing}.`].filter(Boolean);
   $("notes").replaceChildren(...notes.map((text) => el("li", {}, text)));
-  peek(data);
+  $("peek").replaceChildren(receipt(data, rows));
   $("last").hidden = false;
   show("done");
   card({ mood: "happy", number: rows, label, line });
+  UI.party($("card"));
   say(saved, ...notes);
 }
-// The first rows, so it's clear at once whether the right data was collected.
-function peek({ sections }) {
-  const s = sections[0], some = s.rows.slice(0, 50);
-  const columns = s.columns.map((name, i) => ({ name, i, filled: some.filter((r) => r[i]).length, link: some.some((r) => /^https?:\/\//.test(r[i])) }));
-  const best = columns.filter((c) => !c.link && c.filled > some.length / 2).slice(0, 3);
+// The first rows, so it's clear at once whether the right data was collected, and how much there is of everything.
+function receipt({ sections, title, url, scrapedAt, method }, rows) {
+  const s = sections[0], some = s.rows.slice(0, 50), top = s.rows.slice(0, 5);
+  // Shows up to three columns that say something: no links, and not the same value all the way down.
+  const columns = s.columns.map((name, i) => ({ name, i, filled: some.filter((r) => r[i]).length, link: some.some((r) => /^https?:\/\//.test(r[i])), same: some.length > 1 && some.every((r) => r[i] === some[0][i]) }));
+  const best = columns.filter((c) => !c.link && !c.same && c.filled > some.length / 2).slice(0, 3);
   const chosen = best.length ? best : columns.slice(0, 1);
-  const row = (tag, cells) => el("tr", {}, ...cells.map((text) => el(tag, { title: text }, text)));
+  const last = chosen.length - 1, short = last > 0 && top.every((r) => r[chosen[last].i].length <= 16);
+  const row = (tag, cells) => el("tr", {}, ...cells.map((text, i) => el(tag, { title: text, className: short && i === last ? "end" : "" }, text)));
   // Longer values get wider columns, but not by as much as they are longer.
-  const sizes = chosen.map((c) => Math.sqrt(Math.min(40, Math.max(c.name.length, 4, ...s.rows.slice(0, 5).map((r) => r[c.i].length)))));
+  const sizes = chosen.map((c) => Math.sqrt(Math.min(40, Math.max(c.name.length, 4, ...top.map((r) => r[c.i].length)))));
   const head = row("th", chosen.map((c) => c.name));
   [...head.cells].forEach((cell, i) => { cell.style.width = `${(100 * sizes[i]) / sizes.reduce((a, b) => a + b)}%`; });
-  $("peek").replaceChildren(
-    el("h2", {}, s.title),
-    el("table", {}, el("thead", {}, head), el("tbody", {}, ...s.rows.slice(0, 5).map((r) => row("td", chosen.map((c) => r[c.i]))))),
-    el("p", { className: "hint" }, `${plural(s.rows.length, "row", "rows")} with ${plural(s.columns.length, "column", "columns")}${sections.length > 1 ? `, and ${plural(sections.length - 1, "more table", "more tables")}` : ""}`),
-  );
+  const line = (name, value) => el("div", {}, el("dt", {}, name), el("dd", {}, value));
+  const total = line("Total", plural(rows, "row", "rows"));
+  total.className = "total";
+  return el("div", { className: "slip" },
+    el("h2", {}, "Your haul"),
+    el("p", { className: "where" }, title || url, el("br"), new Date(scrapedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })),
+    el("table", {}, el("thead", {}, head), el("tbody", {}, ...top.map((r) => row("td", chosen.map((c) => r[c.i]))))),
+    el("dl", {}, ...sections.map((x) => line(x.title, x.id === "text" ? plural(x.rows.length, "line", "lines") : `${x.rows.length.toLocaleString()} × ${plural(x.columns.length, "column", "columns")}`)),
+      total, line("Served by", { page: "the page itself", data: "background data", python: "the Python backup", screen: "words on screen" }[method])),
+    bars(title + url), el("p", { className: "bye" }, "Thanks 4 scraping ♥"));
+}
+// Just for looks: bars that are different for every page.
+function bars(text) {
+  let x = 0;
+  const lines = [...text.repeat(9).slice(0, 62)].map((c) => {
+    const wide = 1 + (c.codePointAt(0) % 4), bar = svg("rect", { x, y: 0, width: wide, height: 40 });
+    x += wide + 1 + (c.codePointAt(0) % 3);
+    return bar;
+  });
+  return svg("svg", { class: "bars", viewBox: `0 0 ${x - 1} 40`, preserveAspectRatio: "none", fill: "#0d1136", "aria-hidden": "true" }, ...lines);
 }
 
 $("scrape").onclick = start;
 $("useBackup").onclick = startBackup;
 $("stop").onclick = () => {
   stopping = true;
-  $("label").textContent = "Stopping";
-  $("line").textContent = "Keeping what was found so far.";
+  $("label").textContent = "Wrapping up…";
+  $("line").textContent = "I'm keeping what we've got so far.";
   Scraper.stop();
 };
 document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => { show("setup"); greet(); }));
 $("view").onclick = $("last").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("results.html") });
 $("pick").onclick = () => setPicking(!picking);
-$("show").onclick = () => inPicker("showList", [lists[listAt].key]).catch(() => {});
+$("show").onclick = async () => inPicker("showList", [lists[listAt].key, await letters]).catch(() => {});
 $("other").onclick = () => { listAt = (listAt + 1) % lists.length; wanted = lists[listAt].key; drawList(); greet(); $("show").click(); };
-boxes.forEach((b) => {
-  b.after(el("span", { className: "badge" }, icon(b.value), icon("check")));
+$("bar").firstChild.append(UI.scissors());
+boxes.forEach((b, i) => {
+  b.closest(".tile").style.setProperty("--c", color(i));
+  b.after(el("span", { className: "badge" }, icon(b.value)));
+  b.closest("label").append(el("span", { className: "tick" }, icon("check")));
   b.onchange = () => { touched = true; notice(""); saveSite(); drawList(); greet(); };
 });
 
@@ -321,8 +361,8 @@ $("fewer").onclick = () => turnPages(-1);
 $("more").onclick = () => turnPages(1);
 $("form").onsubmit = (e) => e.preventDefault();
 
-$("formats").lastElementChild.append(...Object.entries(UI.FORMATS).map(([value, [name, about]]) =>
-  el("label", { className: "option" }, el("input", { type: "radio", name: "format", value }), el("b", {}, name), el("small", {}, about), icon("check"))));
+$("formats").lastElementChild.append(...Object.entries(UI.FORMATS).map(([value, [name, about]], i) =>
+  el("label", { className: "option" }, el("input", { type: "radio", name: "format", value }), tag(name, i + 1), el("small", {}, about), icon("check"))));
 $("formats").querySelector("summary").append(icon("down"));
 const nameFormat = () => { $("format").textContent = UI.FORMATS[radio("format")][0]; };
 $("formats").onchange = () => { nameFormat(); savePrefs(); };
@@ -331,7 +371,7 @@ $("formats").onclick = (e) => { if (e.target.matches("input") && e.detail) $("fo
 async function checkBackup() {
   backupReady = await Helper.isReady();
   $("backup").textContent = backupReady
-    ? "Ready. It starts by itself if a page can't be read here."
+    ? "Ready. It jumps in by itself when I can't read a page."
     : "Not set up yet. Open the webscrap-python folder and double-click install.bat once.";
   $("backup").classList.toggle("ready", backupReady);
   $("useBackup").hidden = !backupReady;

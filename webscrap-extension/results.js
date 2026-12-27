@@ -1,6 +1,6 @@
 // The data page: look through the latest result, narrow it down, then copy or save exactly what is shown.
 const $ = (id) => document.getElementById(id);
-const { el, icon, plural } = UI;
+const { el, icon, tag, color, plural } = UI;
 const CHUNK = 100; // rows drawn at a time, so that big results open quickly
 
 const isUrl = (v) => /^https?:\/\/\S+$/.test(v);
@@ -29,8 +29,8 @@ function kindOf(s, c) {
   if (!data) {
     document.body.dataset.state = "empty";
     $("card").dataset.mood = "sleep";
-    $("title").textContent = "Nothing here yet";
-    $("source").textContent = "Open a website, click the WebScrap icon and press Scrape.";
+    $("title").textContent = "No haul yet";
+    $("source").textContent = "Open a website, click the WebScrap icon and press Scrape it. Your data lands here.";
     return;
   }
 
@@ -43,7 +43,8 @@ function kindOf(s, c) {
   document.body.dataset.state = "ready";
   const rows = data.sections.reduce((n, s) => n + s.rows.length, 0);
   UI.roll($("number"), rows);
-  $("title").textContent = `${rows === 1 ? "row" : "rows"} from ${data.title || data.url}`;
+  $("unit").textContent = rows === 1 ? "row" : "rows";
+  $("title").textContent = data.title || data.url;
   $("source").append(
     el("a", { href: data.url, target: "_blank", rel: "noreferrer" }, data.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 90)),
     `, ${new Date(data.scrapedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`,
@@ -51,9 +52,11 @@ function kindOf(s, c) {
   );
 
   let fading = 0;
-  function toast(text) {
+  // A short word in our letters, then what it is about.
+  function toast(word, about = "", oops = false) {
     clearTimeout(fading);
-    $("toast").textContent = text;
+    $("toast").replaceChildren(el("b", {}, word), about);
+    $("toast").classList.toggle("oops", oops);
     $("toast").classList.remove("gone");
     fading = setTimeout(() => $("toast").classList.add("gone"), 3500);
   }
@@ -138,6 +141,7 @@ function kindOf(s, c) {
         $("view").querySelectorAll("th button")[cols.indexOf(c)]?.focus();
       } }, p.s.columns[c], icon("down")));
       if (sorted) th.ariaSort = p.sort.down ? "descending" : "ascending";
+      th.style.setProperty("--c", color(c));
       return th;
     }), el("td", { className: "rest" })); // takes the space that is left, so that columns stay close together
     const body = el("tbody");
@@ -153,8 +157,10 @@ function kindOf(s, c) {
     $("view").append(holder);
     inChunks(holder, (i, place) => {
       const values = words.map((c) => p.s.rows[i][c]).filter(Boolean), photo = image !== undefined && p.s.rows[i][image];
-      return el("button", { type: "button", onclick: () => openRow(place) }, el("figure", {}, photo ? picture(photo, (img) => img.remove()) : null),
+      const polaroid = el("button", { type: "button", onclick: () => openRow(place) }, el("figure", {}, photo ? picture(photo, (img) => img.remove()) : null),
         el("b", {}, values[0] || `Row ${i + 1}`), ...values.slice(1, 4).map((v) => el("p", {}, v)));
+      polaroid.style.setProperty("--c", color(i));
+      return polaroid;
     });
   }
   function drawText(p) {
@@ -171,17 +177,17 @@ function kindOf(s, c) {
     watcher?.disconnect();
     $("view").replaceChildren();
     $("view").scrollTo(0, 0);
-    $("view").classList.toggle("free", isText(p) || (p.layout === "cards" && order.length > 0));
+    $("folder").classList.toggle("dump", p.layout === "cards" && !isText(p) && order.length > 0);
     const fewer = order.length < total || p.hidden.size > 0;
     $("count").textContent = (order.length < total ? `${order.length.toLocaleString()} of ${plural(total, "row", "rows")}` : plural(total, "row", "rows")) +
-      (p.hidden.size ? `, ${cols.length} of ${plural(p.s.columns.length, "column", "columns")}` : "") + (fewer ? ". Files will hold only these." : "");
+      (p.hidden.size ? `, ${cols.length} of ${plural(p.s.columns.length, "column", "columns")}` : "") + (fewer && order.length ? ". Your file gets only these." : "");
     $("reset").hidden = !fewer && !p.sort;
     $("columns").hidden = isText(p);
     $("layout").hidden = isText(p) || !p.kinds.includes("image");
     $("layout").querySelectorAll("button").forEach((b) => { b.ariaPressed = String(b.dataset.layout === p.layout); });
     if (!order.length) {
       const clear = el("button", { type: "button", className: "button", onclick: () => { $("query").value = p.query = ""; draw(); $("query").focus(); } }, "Clear the search");
-      $("view").append(el("div", { className: "nothing" }, el("p", {}, `No rows contain "${p.query}".`), clear));
+      $("view").append(el("div", { className: "nothing" }, UI.sticker("eyes"), el("p", {}, "No rows contain ", el("q", {}, p.query)), clear));
     } else if (isText(p)) drawText(p);
     else if (p.layout === "cards" && !$("layout").hidden) drawCards(p);
     else drawTable(p);
@@ -191,17 +197,18 @@ function kindOf(s, c) {
     $("columns").lastElementChild.replaceChildren(...p.s.columns.map((name, c) => {
       const box = el("input", { type: "checkbox", checked: !p.hidden.has(c) });
       box.onchange = () => {
-        if (!box.checked && columnsOf(p).length === 1) { box.checked = true; toast("Keep at least one column."); return; }
+        if (!box.checked && columnsOf(p).length === 1) { box.checked = true; toast("Hold up!", "Keep at least one column.", true); return; }
         box.checked ? p.hidden.delete(c) : p.hidden.add(c);
         draw();
       };
-      return el("label", { className: "option" }, box, el("b", {}, name || `Column ${c + 1}`), icon("check"));
+      return el("label", { className: "option" }, box, tag(name || `Column ${c + 1}`, c), icon("check"));
     }));
   }
   function open(i) {
     at = i;
     $("query").value = now().query;
     $("tabs").querySelectorAll("button").forEach((b, n) => { b.ariaSelected = String(n === i); b.tabIndex = n === i ? 0 : -1; });
+    $("folder").style.setProperty("--c", color(i));
     drawColumns();
     draw();
   }
@@ -216,7 +223,7 @@ function kindOf(s, c) {
     $("next").disabled = place === order.length - 1;
     $("rowFields").replaceChildren(...columnsOf(p).filter((c) => p.s.rows[i][c]).flatMap((c) => {
       const value = p.s.rows[i][c];
-      return [el("dt", {}, p.s.columns[c]), el("dd", {}, p.kinds[c] === "image" ? picture(value, (img) => img.remove()) : null, isUrl(value) ? link(value, value) : value)];
+      return [el("dt", {}, tag(p.s.columns[c] || `Column ${c + 1}`, c)), el("dd", {}, p.kinds[c] === "image" ? picture(value, (img) => img.remove()) : null, isUrl(value) ? link(value, value) : value)];
     }));
     $("rowFields").scrollTo(0, 0);
     if (!$("row").open) $("row").showModal();
@@ -233,28 +240,29 @@ function kindOf(s, c) {
   // ---------- saving and copying
 
   function print() {
-    toast('Choose "Save as PDF" in the print window.');
+    toast("Almost!", 'Choose "Save as PDF" in the print window.');
     $("print").innerHTML = Formats.body(everythingShown()); // Formats.body escapes all page text.
     addEventListener("afterprint", () => $("print").replaceChildren(), { once: true });
     window.print();
   }
+  const nameSave = (type) => $("save").lastElementChild.replaceChildren(el("i", {}, "Download "), UI.FORMATS[type][0]);
   async function save(type) {
     format = type;
-    $("save").lastElementChild.textContent = `Download ${UI.FORMATS[type][0]}`;
+    nameSave(type);
     $("formats").open = false;
     const result = everythingShown();
-    if (!result.sections.length) return toast("There are no rows to save. Clear the search first.");
+    if (!result.sections.length) return toast("Nothing to save.", "Clear the search first.", true);
     if (type === "pdf") return print();
-    try { toast(`Saved ${await Store.download(result, type)}`); } catch (e) { toast(`Couldn't save the file: ${e.message}`); }
+    try { toast("Secured!", `${await Store.download(result, type)} is in your downloads.`); } catch (e) { toast("That didn't save.", e.message, true); }
   }
   async function copy(type) {
     $("copy").open = false;
     const part = shown(now());
-    if (!part.rows.length) return toast("There are no rows to copy.");
+    if (!part.rows.length) return toast("Nothing to copy.", "Clear the search first.", true);
     // Text starting with = @ + - could run as a formula when pasted into a sheet, so it gets a leading quote.
     const safe = (v) => { const s = String(v).replace(/\s*[\t\r\n]+\s*/g, " "); return /^[=@]/.test(s) || (/^[+-]/.test(s) && !/^[+-][\d\s().,%-]+$/.test(s)) ? `'${s}` : s; };
     const text = type === "cells" ? [part.columns, ...part.rows].map((r) => r.map(safe).join("\t")).join("\n") : Formats.files({ ...data, sections: [part] }, type)[0].text;
-    try { await navigator.clipboard.writeText(text); toast(`Copied ${plural(part.rows.length, "row", "rows")}`); } catch { toast("Chrome didn't allow copying. Click the page and try again."); }
+    try { await navigator.clipboard.writeText(text); toast("Copied!", `${plural(part.rows.length, "row", "rows")}, ready to paste.`); } catch { toast("Chrome said no.", "Click the page and try copying again.", true); }
   }
 
   // ---------- controls
@@ -262,6 +270,7 @@ function kindOf(s, c) {
   if (parts.length > 1) {
     $("tabs").hidden = false;
     $("tabs").append(...parts.map(({ s }, i) => el("button", { type: "button", role: "tab", title: s.title, onclick: () => open(i) }, s.title, el("span", {}, ` ${s.rows.length.toLocaleString()}`))));
+    [...$("tabs").children].forEach((b, i) => b.style.setProperty("--c", color(i)));
     $("tabs").onkeydown = (e) => {
       const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: parts.length - 1 }[e.key];
       if (to === undefined || !parts[to]) return;
@@ -276,12 +285,17 @@ function kindOf(s, c) {
   addEventListener("keydown", (e) => { if (e.key === "/" && !e.target.matches("input, textarea, select") && !$("row").open) { e.preventDefault(); $("query").focus(); } });
   $("reset").onclick = () => { Object.assign(now(), { query: "", sort: null }); now().hidden.clear(); $("query").value = ""; drawColumns(); draw(); };
   $("layout").onclick = (e) => { const to = e.target.closest("button")?.dataset.layout; if (to) { now().layout = to; draw(); } };
-  $("copy").querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copy(b.dataset.copy)));
+  const COPIES = [["cells", "Excel or Sheets", "Paste it straight into cells"], ["md", "Markdown", "For notes and AI chats"], ["json", "JSON", "For the coders"]];
+  $("copy").lastElementChild.append(...COPIES.map(([type, name, about], i) => {
+    const option = el("button", { type: "button", className: "option", onclick: () => copy(type) }, tag(name, i + 1), el("small", {}, about));
+    option.dataset.copy = type;
+    return option;
+  }));
   $("copy").querySelector("summary").append(icon("down"));
   $("columns").querySelector("summary").append(icon("down"));
   $("formats").querySelector("summary").append(icon("down"));
-  $("formats").lastElementChild.append(...Object.entries(UI.FORMATS).map(([value, [name, about]]) => el("button", { type: "button", className: "option", onclick: () => save(value) }, el("b", {}, name), el("small", {}, about))));
-  $("save").lastElementChild.textContent = `Download ${UI.FORMATS[format][0]}`;
+  $("formats").lastElementChild.append(...Object.entries(UI.FORMATS).map(([value, [name, about]], i) => el("button", { type: "button", className: "option", onclick: () => save(value) }, tag(name, i + 1), el("small", {}, about))));
+  nameSave(format);
   $("save").onclick = () => save(format);
   open(0);
 
