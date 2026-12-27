@@ -17,8 +17,9 @@ const Store = (() => {
       });
     } finally { db.close(); }
   };
-  async function download(data, format) {
-    const files = Formats.files(data, format);
+  // report(done, total) follows the photos that go into a web page.
+  async function download(data, format, report) {
+    const files = format === "html" ? [await Paper.file(data, report)] : Formats.files(data, format);
     for (const f of files) {
       const url = URL.createObjectURL(new Blob([f.bytes || f.text], { type: f.mime }));
       await chrome.downloads.download({ url, filename: f.name });

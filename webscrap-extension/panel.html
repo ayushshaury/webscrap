@@ -42,7 +42,7 @@
     <div class="tile"><label><input type="checkbox" value="text"><span class="name">Page text<output></output></span></label></div>
     <div class="tile"><label><input type="checkbox" value="headings"><span class="name">Headings<output></output></span></label></div>
     <div class="tile"><label><input type="checkbox" value="links"><span class="name">Links<output></output></span></label></div>
-    <div class="tile"><label><input type="checkbox" value="images"><span class="name">Image links<output></output></span></label></div>
+    <div class="tile"><label><input type="checkbox" value="images"><span class="name">Images<output></output></span></label></div>
     <div class="tile"><label><input type="checkbox" value="contacts"><span class="name">Contacts<output></output></span></label></div>
     <div class="tile wide"><label><input type="checkbox" value="details"><span class="name">Page details<small>Title, author, date and price</small></span></label></div>
     <div class="tile wide"><label><input type="checkbox" value="data"><span class="name">Background data<small>What the site downloads. Reloads the page.</small></span></label></div>
@@ -53,7 +53,7 @@
     <legend>Or <mark>snip</mark> it yourself</legend>
     <p class="hint">Click a product name, then its price, photo and so on. I'll grab the matching ones too, and each item becomes one row.</p>
     <div id="fields"></div>
-    <button type="button" id="pick" data-icon="pick"><span>Snip from page</span></button>
+    <button type="button" class="cutout" id="pick" data-icon="pick"><span>Snip from page</span></button>
   </fieldset>
 
   <fieldset id="reach">
@@ -93,6 +93,7 @@
 
 <section id="done">
   <ul id="notes"></ul>
+  <button type="button" class="cutout" id="grab" data-icon="images" hidden><span></span></button>
   <div id="peek"></div>
 </section>
 
@@ -123,6 +124,8 @@
 <script src="helper.js"></script>
 <script src="scraper.js"></script>
 <script src="ui.js"></script>
+<script src="images.js"></script>
+<script src="paper.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>

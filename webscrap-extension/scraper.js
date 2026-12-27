@@ -84,10 +84,33 @@ const Scraper = (() => {
     return false;
   }
 
+  // Pictures that the engine doesn't list join the ones it does. Those without an address get a name instead.
+  function addPictures(found, raw, pictures) {
+    Object.assign(pictures.full, found.full);
+    for (const r of raw.images || []) r[0] ||= found.names[r[1]] || "";
+    const known = new Set((raw.images || []).map((r) => r[1])), names = new Map(Object.entries(pictures.stored).map(([name, contents]) => [contents, name]));
+    const more = found.extra.filter(([, url]) => !known.has(url));
+    let room = 1e8 - Object.values(pictures.stored).reduce((n, contents) => n + contents.length, 0); // enough for one result
+    for (const [about, contents] of found.stored) {
+      if (!names.has(contents) && (room -= contents.length) < 0) break;
+      const name = names.get(contents) || `Inside the page #${names.size + 1}`;
+      names.set(contents, name);
+      pictures.stored[name] = contents;
+      more.push([about, name]);
+    }
+    if (more.length) raw.images = [...(raw.images || []), ...more];
+  }
+  // What saving pictures needs later: the bigger versions, the ones without an address, and which picked columns hold pictures.
+  function withPictures(data, pictures, { fields = [] }) {
+    for (const s of data.sections) if (s.id === "custom") s.kinds = fields.map((f) => (f.mode === "image" ? "image" : ""));
+    return { ...data, ...pictures };
+  }
+
   // Reads the page, and the pages after it when asked to.
   async function readTab(tab, options, report) {
     const wantsData = options.types.includes("data") && /^https?:/.test(tab.url);
     let raw = {}, first = null, pages = 0, repeats = 0, note = "";
+    const pictures = { full: {}, stored: {} };
     try {
       if (wantsData) {
         report("Reloading the page to watch what it downloads…");
@@ -116,6 +139,8 @@ const Scraper = (() => {
           const sources = caught.flatMap((c) => c.result || []).map(({ url, text }) => ({ name: new URL(url).pathname.split("/").filter(Boolean).slice(-2).join("/") || "api", text }));
           result.raw.data = [...Engine.dataTables(sources), ...(result.raw.data || [])];
         }
+        const found = await within(Images.onPage(tab.id, options.types.includes("images")), 20000).catch(() => null);
+        if (found) addPictures(found, result.raw, pictures);
         first ||= result.page;
         if (result.cut) note = "This page is very long, so reading stopped after 4 minutes. There may be more.";
         const known = Engine.countRows(raw);
@@ -131,7 +156,7 @@ const Scraper = (() => {
     }
     const now = await chrome.tabs.get(tab.id);
     if (options.reach === "pages" && now.url !== tab.url) chrome.tabs.update(tab.id, { url: tab.url }); // back to where the user was
-    return { raw, page: first, pages, note };
+    return { raw, page: first, pages, note, pictures };
   }
 
   // Reads the words in screenshots of the page. The Python backup does the recognising.
@@ -174,12 +199,12 @@ const Scraper = (() => {
 
     if (pageTypes.length) {
       try {
-        const { raw, page, note } = await readTab(tab, { ...options, types: pageTypes }, on("page"));
+        const { raw, page, note, pictures } = await readTab(tab, { ...options, types: pageTypes }, on("page"));
         const notes = note ? [note] : [];
         if (options.types.includes("screen")) {
           try { raw.screen = await readScreen(tab, on("screen")); } catch (e) { notes.push(`Text in images: ${e.message}`); }
         }
-        const data = Engine.finalize(raw, page || { title: tab.title, url: tab.url }, options.types);
+        const data = withPictures(Engine.finalize(raw, page || { title: tab.title, url: tab.url }, options.types), pictures, options);
         const look = stopping ? null : (await ask(tab.id, "scan", [], [0]))[0]?.value;
         if (look?.drawn && !options.types.includes("screen")) notes.push('Part of this page is drawn as a picture. Tick "Text in images" to read that too.');
         if (data.sections.length) return { ...data, method: "page", notes };
@@ -197,8 +222,8 @@ const Scraper = (() => {
       if (!blocked && !pageTypes.includes("data") && /^https?:/.test(tab.url) && !stopping) {
         try {
           const types = [...pageTypes, "data"];
-          const { raw, page } = await readTab(tab, { ...options, types, patience: 4 }, on("data"));
-          const data = Engine.finalize(raw, page, types);
+          const { raw, page, pictures } = await readTab(tab, { ...options, types, patience: 4 }, on("data"));
+          const data = withPictures(Engine.finalize(raw, page, types), pictures, options);
           if (data.sections.length) return { ...data, missing: [], method: "data", notes: [] };
           failed("data", "None found", "Background data: none found");
         } catch (e) {
@@ -229,7 +254,7 @@ const Scraper = (() => {
     report("Starting the Python backup…", "python");
     const data = await askPython(tab, options, (text) => report(text, "python"));
     if (!data.sections.length) throw new Error("nothing found");
-    return data;
+    return withPictures(data, {}, options);
   }
 
   return { run, runPython, inject, ask, NeedsUser, stop: () => { stopping = true; Helper.stop(); } };

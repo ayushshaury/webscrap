@@ -1,9 +1,9 @@
 const $ = (id) => document.getElementById(id);
 const { el, svg, icon, tag, color, plural } = UI;
 const boxes = [...document.querySelectorAll("#types input")];
-const NAMES = { items: "items", tables: "tables", text: "text", headings: "headings", links: "links", images: "image links", contacts: "emails or phones", details: "page details", data: "background data", screen: "text in images", custom: "picked data" };
-const COUNTED = { items: ["item", "items"], tables: ["table", "tables"], text: ["word", "words"], headings: ["heading", "headings"], links: ["link", "links"], images: ["image link", "image links"], contacts: ["email or phone", "emails and phones"] };
-const STEPS = { page: "Read the page", data: "Check its background data", python: "Use the Python backup", screen: "Read the words on screen" };
+const NAMES = { items: "items", tables: "tables", text: "text", headings: "headings", links: "links", images: "images", contacts: "emails or phones", details: "page details", data: "background data", screen: "text in images", custom: "picked data" };
+const COUNTED = { items: ["item", "items"], tables: ["table", "tables"], text: ["word", "words"], headings: ["heading", "headings"], links: ["link", "links"], images: ["image", "images"], contacts: ["email or phone", "emails and phones"] };
+const STEPS = { page: "Read the page", data: "Check its background data", python: "Use the Python backup", screen: "Read the words on screen", images: "Grab the images" };
 // What the page itself is asking for, before any scraping.
 const TROUBLE = {
   check: ["It wants proof you're human", "Do the check on the page first, then come back."],
@@ -14,8 +14,10 @@ const TROUBLE = {
 // Errors in the character's own words. Screen readers hear the full message.
 const OOPS = [
   [/^None of the methods/, "Tried everything. No luck.", "Every way of reading this page came back empty."],
+  [/^Stopped before any images/, "Okay, I stopped", "No images were saved. Your haul still has the links."],
   [/^Stopped/, "Okay, I stopped", "Nothing was found before that, so nothing was saved."],
   [/^No .+ found on this page/, "It's giving empty", null],
+  [/^None of the images/, "The images said no", "The website wouldn't hand them over. Your haul still has the links."],
 ];
 
 let tab = null, host = "", fields = [], lists = [], listAt = 0, wanted = "";
@@ -23,6 +25,7 @@ let running = false, stopping = false, picking = false, backupReady = false, tou
 let ours = false; // whether the open tab is the data page
 let seen = null; // what the last look at the page found
 let steps = [];
+let usual = "", choseFormat = false; // the file type to go back to when "Save as" followed the Images tile, and whether the user chose one here
 
 const radio = (name) => document.querySelector(`input[name=${name}]:checked`)?.value;
 const chosenTypes = () => [...(fields.length ? ["custom"] : []), ...boxes.filter((b) => b.checked).map((b) => b.value)];
@@ -72,7 +75,7 @@ function greet() {
 // ---------- remembering choices, per site
 
 const saveSite = () => chrome.storage.local.set({ [`site:${host}`]: { fields, types: boxes.filter((b) => b.checked).map((b) => b.value) } });
-const savePrefs = () => chrome.storage.local.set({ prefs: { format: radio("format"), reach: radio("reach"), maxPages: +$("maxPages").value || 10 } });
+const savePrefs = () => chrome.storage.local.set({ prefs: { format: usual || radio("format"), reach: radio("reach"), maxPages: +$("maxPages").value || 10 } });
 
 let drawnFields = 0;
 function drawFields(counts = []) {
@@ -108,13 +111,14 @@ async function refresh() {
   const usable = /^(https?|file):/.test(now?.url || "");
   const before = host;
   ours = !!now?.url?.startsWith(chrome.runtime.getURL(""));
+  if (ours && screenNow() === "done") return; // the receipt stays next to the data that it belongs to
   tab = usable ? now : null;
   host = usable ? new URL(now.url).host || "This file" : "";
   $("scrape").disabled = $("pick").disabled = $("useBackup").disabled = !usable;
   if (host !== before || !usable) {
     show("setup");
     wanted = "";
-    touched = false;
+    touched = choseFormat = false;
     seen = null;
     greet();
     const saved = usable ? (await chrome.storage.local.get(`site:${host}`))[`site:${host}`] : null;
@@ -127,11 +131,13 @@ async function refresh() {
 let looking = 0;
 async function look(suggest = false, again = 3) {
   const turn = ++looking;
-  let found = [];
+  let found = [], more = 0;
   if (tab) {
     try {
       await Scraper.inject(tab.id);
+      const extra = Promise.race([Images.count(tab.id), new Promise((r) => setTimeout(r, 4000, 0))]).catch(() => 0);
       found = (await Scraper.ask(tab.id, "scan", [fields])).sort((a, b) => a.frameId - b.frameId).map((r) => r.value);
+      more = await extra;
     } catch { /* counts are a convenience, so go on without them */ }
   }
   if (turn !== looking || running) return;
@@ -143,6 +149,7 @@ async function look(suggest = false, again = 3) {
     counts: Object.fromEntries(Object.keys(COUNTED).map((type) => [type, total(type)])),
     fields: fields.map((_, i) => found.reduce((n, f) => n + (f.fields[i] || 0), 0)),
   };
+  seen.counts.images += more;
   for (const box of boxes) {
     const output = box.closest("label").querySelector("output"), n = seen.counts[box.value];
     if (output && box.value !== "items") output.textContent = n ? `${n.toLocaleString()} ${box.value === "text" ? plural(n, "word", "words").split(" ").pop() : "found"}` : seen.ok ? "None found" : "";
@@ -150,6 +157,7 @@ async function look(suggest = false, again = 3) {
   if (suggest && !touched && found[0]) boxes.forEach((b) => (b.checked = b.value === found[0].suggest));
   drawList();
   drawFields(seen.fields);
+  followImages();
   greet();
   // Some sites show their content a little after the page has opened, so look again.
   if (again && tab && (found[0]?.counts.text || 0) < 100) setTimeout(() => turn === looking && look(suggest, again - 1), 1500);
@@ -205,7 +213,9 @@ function drawSteps() {
   const words = { waiting: "Only if we need it", active: "On it", done: "Done", skipped: "Skipped" };
   const icons = { done: "check", failed: "close" };
   $("steps").replaceChildren(...steps.map((s, i) => {
-    const item = el("li", {}, el("span", { className: "plan", ariaLabel: `Plan ${"ABCD"[i]}` }, "ABCD"[i], icons[s.state] ? icon(icons[s.state]) : null), el("b", {}, STEPS[s.id]),
+    const mark = icons[s.state] ? icon(icons[s.state]) : null, images = s.id === "images";
+    mark?.classList.add("mark");
+    const item = el("li", {}, el("span", { className: "plan", ariaLabel: images ? "Then" : `Plan ${"ABCD"[i]}` }, images ? icon("images") : "ABCD"[i], mark), el("b", {}, STEPS[s.id]),
       el("small", {}, s.why || (s.id === "python" && s.state === "waiting" && !backupReady ? "Not set up yet" : words[s.state])));
     item.dataset.state = s.state;
     return item;
@@ -250,7 +260,7 @@ async function scrape(work, ids) {
 function start() {
   if (!chosenTypes().length) { notice("Choose something to grab first."); return; }
   const types = chosenTypes();
-  const ids = types.every((t) => t === "screen") ? ["screen"] : Object.keys(STEPS).filter((id) => id !== "data" || !types.includes("data"));
+  const ids = types.every((t) => t === "screen") ? ["screen"] : ["page", "data", "python", "screen"].filter((id) => id !== "data" || !types.includes("data"));
   scrape((options, report) => Scraper.run(tab, options, report), ids);
 }
 function startBackup() {
@@ -276,31 +286,82 @@ async function finish(data) {
     return;
   }
   await Store.save(data);
-  const rows = data.sections.reduce((n, s) => n + s.rows.length, 0);
+  $("last").hidden = false;
+  const rows = data.sections.reduce((n, s) => n + s.rows.length, 0), images = Images.list(data).length;
   const format = radio("format");
-  let label = rows === 1 ? "row secured" : "rows secured", line, saved;
-  if (format === "pdf") {
+  let label = rows === 1 ? "row secured" : "rows secured", line, saved, zip = null;
+  if (format === "images") {
+    if (images) zip = await grabImages(data);
+    label = rows === 1 ? "row ready" : "rows ready";
+    line = "No images in this one, so there's no file yet. See the haul to save it another way.";
+    saved = `${plural(rows, "row", "rows")} ready. ${line}`;
+  } else if (format === "pdf") {
     await chrome.tabs.create({ url: chrome.runtime.getURL("results.html?print=1") });
     label = rows === 1 ? "row ready" : "rows ready";
     line = 'Choose "Save as PDF" in the print window.';
     saved = `${plural(rows, "row", "rows")} ready. ${line}`;
   } else {
-    const file = await Store.download(data, format);
+    const file = await Store.download(data, format, countUp("photo stuck in", "photos stuck in"));
     line = file;
     saved = `Saved ${plural(rows, "row", "rows")} to ${file}.`;
   }
   const how = { data: "The page itself was unreadable, so this came from its background data.", python: "Collected by the Python backup.", screen: "Read from the screen, so check it for mistakes." }[data.method];
   const notes = [how, ...(data.notes || []), missing && `Not found: ${missing}.`].filter(Boolean);
+  $("grab").hidden = !images || !!zip;
+  $("grab").lastElementChild.textContent = images === 1 ? "Save the image too" : `Save the ${images.toLocaleString()} images too`;
+  celebrate({ data, zip, number: rows, label, line, saved, notes });
+}
+function celebrate({ data, zip, number, label, line, saved, notes }) {
+  if (zip) {
+    [number, label, line] = [zip.saved, zip.saved === 1 ? "image secured" : "images secured", zip.name];
+    saved = `Saved ${plural(zip.saved, "image", "images")} to ${zip.name}.`;
+    notes = [...notes, zip.stopped && "Stopped early, so this isn't all of them.", zip.lost && !zip.stopped && `${plural(zip.lost, "image", "images")} wouldn't load. The links are in list.csv, inside the ZIP.`,
+      zip.same && (zip.same === 1 ? "1 was a copy of another one, so I saved it once." : `${zip.same.toLocaleString()} were copies of others, so I saved those once.`), zip.tiny && `${zip.tiny.toLocaleString()} ${zip.tiny === 1 ? "looks like an icon, so it's" : "look like icons, so they're"} in the "tiny icons" folder.`].filter(Boolean);
+  }
   $("notes").replaceChildren(...notes.map((text) => el("li", {}, text)));
-  $("peek").replaceChildren(receipt(data, rows));
-  $("last").hidden = false;
+  $("peek").replaceChildren(receipt(data, data.sections.reduce((n, s) => n + s.rows.length, 0), zip));
   show("done");
-  card({ mood: "happy", number: rows, label, line });
+  card({ mood: "happy", number, label, line });
   UI.party($("card"));
   say(saved, ...notes);
 }
+
+// ---------- the pictures themselves
+
+// Shows on the card how many are done, until Stop is pressed.
+const countUp = (one, many) => (done, total, bytes = 0) => { if (!stopping) card({ mood: "work", number: done, label: done === 1 ? one : many, line: `of ${total.toLocaleString()}${bytes > 1e6 ? `, ${UI.size(bytes)} so far` : ""}`, progress: (100 * done) / total }); };
+// Saves the pictures of a result in a ZIP, as the last step of a scrape or by themselves afterwards.
+async function grabImages(data) {
+  stopping = false;
+  steps = [...steps.filter((s) => s.state !== "waiting" && s.id !== "images").map((s) => (s.state === "active" ? { ...s, state: "done" } : s)), { id: "images", state: "active" }];
+  drawSteps();
+  $("run").hidden = false;
+  show("run");
+  say(`${STEPS.images}.`);
+  card({ mood: "work", label: "Grabbing images", line: host, progress: 0 });
+  return Images.save(data, countUp("image so far", "images so far"));
+}
+$("grab").onclick = async () => {
+  if (running) return;
+  running = true;
+  try {
+    const data = await Store.load(), zip = await grabImages(data);
+    $("grab").hidden = true;
+    celebrate({ data, zip, notes: [] });
+  } catch (e) { fail(e.message); }
+  running = false;
+  refreshSoon(1500);
+};
+// Choosing only images means wanting the pictures themselves, so "Save as" follows. It goes back when that changes.
+function followImages() {
+  const only = chosenTypes().join() === "images", now = radio("format");
+  if (only === !!usual || (only && (choseFormat || now === "images"))) return;
+  setFormat(only ? "images" : usual);
+  usual = only ? now : "";
+  if (screenNow() === "setup") $("formats").querySelector("summary").animate([{ rotate: "0deg" }, { rotate: "-5deg" }, { rotate: "4deg" }, { rotate: "0deg" }], 420);
+}
 // The first rows, so it's clear at once whether the right data was collected, and how much there is of everything.
-function receipt({ sections, title, url, scrapedAt, method }, rows) {
+function receipt({ sections, title, url, scrapedAt, method }, rows, zip) {
   const s = sections[0], some = s.rows.slice(0, 50), top = s.rows.slice(0, 5);
   // Shows up to three columns that say something: no links, and not the same value all the way down.
   const columns = s.columns.map((name, i) => ({ name, i, filled: some.filter((r) => r[i]).length, link: some.some((r) => /^https?:\/\//.test(r[i])), same: some.length > 1 && some.every((r) => r[i] === some[0][i]) }));
@@ -320,6 +381,7 @@ function receipt({ sections, title, url, scrapedAt, method }, rows) {
     el("p", { className: "where" }, title || url, el("br"), new Date(scrapedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })),
     el("table", {}, el("thead", {}, head), el("tbody", {}, ...top.map((r) => row("td", chosen.map((c) => r[c.i]))))),
     el("dl", {}, ...sections.map((x) => line(x.title, x.id === "text" ? plural(x.rows.length, "line", "lines") : `${x.rows.length.toLocaleString()} × ${plural(x.columns.length, "column", "columns")}`)),
+      ...(zip ? [line("In the ZIP", `${plural(zip.saved, "image", "images")}, ${UI.size(zip.bytes)}`)] : []),
       total, line("Served by", { page: "the page itself", data: "background data", python: "the Python backup", screen: "words on screen" }[method])),
     bars(title + url), el("p", { className: "bye" }, "Thanks 4 scraping ♥"));
 }
@@ -341,8 +403,9 @@ $("stop").onclick = () => {
   $("label").textContent = "Wrapping up…";
   $("line").textContent = "I'm keeping what we've got so far.";
   Scraper.stop();
+  Images.stop();
 };
-document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => { show("setup"); greet(); }));
+document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => { show("setup"); greet(); refresh(); }));
 $("view").onclick = $("last").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("results.html") });
 $("pick").onclick = () => setPicking(!picking);
 $("show").onclick = async () => inPicker("showList", [lists[listAt].key, await letters]).catch(() => {});
@@ -352,7 +415,7 @@ boxes.forEach((b, i) => {
   b.closest(".tile").style.setProperty("--c", color(i));
   b.after(el("span", { className: "badge" }, icon(b.value)));
   b.closest("label").append(el("span", { className: "tick" }, icon("check")));
-  b.onchange = () => { touched = true; notice(""); saveSite(); drawList(); greet(); };
+  b.onchange = () => { touched = true; notice(""); saveSite(); drawList(); followImages(); greet(); };
 });
 
 $("reach").onchange = savePrefs;
@@ -365,7 +428,8 @@ $("formats").lastElementChild.append(...Object.entries(UI.FORMATS).map(([value, 
   el("label", { className: "option" }, el("input", { type: "radio", name: "format", value }), tag(name, i + 1), el("small", {}, about), icon("check"))));
 $("formats").querySelector("summary").append(icon("down"));
 const nameFormat = () => { $("format").textContent = UI.FORMATS[radio("format")][0]; };
-$("formats").onchange = () => { nameFormat(); savePrefs(); };
+const setFormat = (value) => { document.querySelector(`input[name=format][value=${value}]`).checked = true; nameFormat(); };
+$("formats").onchange = () => { choseFormat = true; usual = ""; nameFormat(); savePrefs(); };
 $("formats").onclick = (e) => { if (e.target.matches("input") && e.detail) $("formats").open = false; }; // not when moving through the choices with the arrow keys
 
 async function checkBackup() {
@@ -388,10 +452,9 @@ chrome.tabs.onUpdated.addListener((id, change) => {
 
 (async () => {
   const { prefs = {} } = await chrome.storage.local.get("prefs");
-  document.querySelector(`input[name=format][value=${prefs.format || "csv"}]`).checked = true;
+  setFormat(prefs.format || "csv");
   document.querySelector(`input[name=reach][value=${prefs.reach || "page"}]`).checked = true;
   $("maxPages").value = prefs.maxPages || 10;
-  nameFormat();
   checkBackup();
   Store.load().then((data) => { $("last").hidden = !data; }, () => {});
   await refresh();

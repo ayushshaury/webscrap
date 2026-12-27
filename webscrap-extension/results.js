@@ -1,10 +1,7 @@
 // The data page: look through the latest result, narrow it down, then copy or save exactly what is shown.
 const $ = (id) => document.getElementById(id);
-const { el, icon, tag, color, plural } = UI;
+const { el, icon, tag, color, plural, isUrl, kindOf, short } = UI;
 const CHUNK = 100; // rows drawn at a time, so that big results open quickly
-
-const isUrl = (v) => /^https?:\/\/\S+$/.test(v);
-const filled = (s, c) => s.rows.map((r) => r[c]).filter(Boolean);
 
 // "£1,204.50" is 1204.5, and "1.204,50 €" is too.
 function numberIn(value) {
@@ -13,14 +10,6 @@ function numberIn(value) {
   if (dot >= 0 && comma >= 0) s = dot > comma ? s.replaceAll(",", "") : s.replaceAll(".", "").replace(",", ".");
   else if (comma >= 0) s = /^-?\d{1,3}(,\d{2,3})*,\d{3}$/.test(s) ? s.replaceAll(",", "") : s.replace(",", ".");
   return parseFloat(s);
-}
-function kindOf(s, c) {
-  const some = filled(s, c).slice(0, 200);
-  if (!some.length) return "text";
-  if (some.every(isUrl)) return /\b(image|photo|picture|thumb|logo|cover)/i.test(s.columns[c]) || some.filter((v) => /\.(png|jpe?g|gif|webp|avif|svg)([?#]|$)/i.test(v)).length > some.length / 2 ? "image" : "link";
-  // Numbers may have a currency or a unit, but the same one throughout. "3 hours ago" and "2 days ago" are not numbers.
-  const units = new Set(some.map((v) => v.replace(/[\d.,\s\u00a0-]+/g, "")));
-  return units.size <= 2 && some.every((v) => v.length < 40 && /^[^\d\n]{0,6}-?[\d.,\s\u00a0]+[^\d\n]{0,14}$/.test(v)) ? "number" : "text";
 }
 
 (async () => {
@@ -34,10 +23,14 @@ function kindOf(s, c) {
     return;
   }
 
-  const parts = data.sections.map((s) => ({ s, kinds: s.columns.map((_, c) => kindOf(s, c)), query: "", sort: null, hidden: new Set(), layout: "table", words: [] }));
+  const parts = data.sections.map((s) => ({ s, kinds: s.columns.map((_, c) => kindOf(s, c)), query: "", sort: null, hidden: new Set(), layout: s.id === "images" ? "cards" : "table", words: [] }));
   let at = 0, format = prefs.format || "csv", order = [], opened = 0;
   const now = () => parts[at];
   const isText = (p) => p.s.id === "text";
+  const hasImages = Images.list(data).length > 0;
+  if (format === "images" && !hasImages) format = "csv";
+  if (hasImages && data.sections.every((s) => s.id === "images") && format !== "pdf" && format !== "html") format = "images"; // like the panel does
+  await Images.from(data.url).catch(() => {}); // for the photos on this page
 
   document.title = Formats.base(data); // Chrome suggests this as the PDF's file name.
   document.body.dataset.state = "ready";
@@ -58,7 +51,20 @@ function kindOf(s, c) {
     $("toast").replaceChildren(el("b", {}, word), about);
     $("toast").classList.toggle("oops", oops);
     $("toast").classList.remove("gone");
-    fading = setTimeout(() => $("toast").classList.add("gone"), 3500);
+    fading = setTimeout(() => $("toast").classList.add("gone"), 3500 + 30 * about.length);
+  }
+  // For jobs with many images: shows how far it is, with a button to end it early. Nothing shows when there are none.
+  function progress(word, end) {
+    let place = null;
+    return (done, total, bytes = 0) => {
+      if (!place) {
+        place = el("span", { ariaHidden: "true" });
+        toast(word);
+        clearTimeout(fading);
+        $("toast").append(place, el("button", { type: "button", className: "button small", onclick: () => Images.stop() }, end));
+      }
+      place.textContent = `${done.toLocaleString()} of ${total.toLocaleString()}${bytes > 1e6 ? `, ${UI.size(bytes)}` : ""}`;
+    };
   }
 
   // ---------- which rows and columns are shown
@@ -77,23 +83,25 @@ function kindOf(s, c) {
     return list;
   }
   const columnsOf = (p) => p.s.columns.map((_, c) => c).filter((c) => !p.hidden.has(c));
-  const shown = (p) => { const cols = columnsOf(p); return { ...p.s, columns: cols.map((c) => p.s.columns[c]), rows: rowsOf(p).map((i) => cols.map((c) => p.s.rows[i][c])) }; };
+  const shown = (p) => { const cols = columnsOf(p); return { ...p.s, layout: p.layout, kinds: cols.map((c) => p.kinds[c]), columns: cols.map((c) => p.s.columns[c]), rows: rowsOf(p).map((i) => cols.map((c) => p.s.rows[i][c])) }; };
   const everythingShown = () => ({ ...data, sections: parts.map(shown).filter((s) => s.rows.length && s.columns.length) });
 
   // ---------- drawing
 
-  const short = (url) => { try { const u = new URL(url); return decodeURI(u.host.replace(/^www\./, "") + u.pathname.replace(/\/$/, "") + u.search); } catch { return url; } };
   const link = (url, ...inside) => el("a", { href: url, target: "_blank", rel: "noreferrer", title: url }, ...inside);
   function picture(url, onFail) {
     const img = el("img", { alt: "", loading: "lazy", decoding: "async", referrerPolicy: "no-referrer" });
     img.onerror = () => onFail(img);
-    img.src = url;
+    img.src = data.stored?.[url] || url; // some are stored inside the page and have no address
     return img;
   }
   function cell(p, i, c) {
     const value = p.s.rows[i][c];
     if (!value) return "";
-    if (p.kinds[c] === "image") return link(value, picture(value, (img) => img.replaceWith(short(value))));
+    if (p.kinds[c] === "image") {
+      const img = picture(value, (img) => img.replaceWith(short(value)));
+      return isUrl(value) ? link(value, img) : img;
+    }
     if (isUrl(value)) return link(value, short(value));
     return p.kinds[c] === "number" ? value : el("span", { className: "clamp" }, value);
   }
@@ -222,11 +230,22 @@ function kindOf(s, c) {
     $("previous").disabled = place === 0;
     $("next").disabled = place === order.length - 1;
     $("rowFields").replaceChildren(...columnsOf(p).filter((c) => p.s.rows[i][c]).flatMap((c) => {
-      const value = p.s.rows[i][c];
-      return [el("dt", {}, tag(p.s.columns[c] || `Column ${c + 1}`, c)), el("dd", {}, p.kinds[c] === "image" ? picture(value, (img) => img.remove()) : null, isUrl(value) ? link(value, value) : value)];
+      const value = p.s.rows[i][c], isImage = p.kinds[c] === "image";
+      return [el("dt", {}, tag(p.s.columns[c] || `Column ${c + 1}`, c)), el("dd", {}, isImage ? picture(value, (img) => img.remove()) : null, isUrl(value) ? link(value, value) : value, isImage ? saver(value, p.s.rows[i][Math.max(0, p.kinds.indexOf("text"))]) : null)];
     }));
     $("rowFields").scrollTo(0, 0);
     if (!$("row").open) $("row").showModal();
+  }
+  // Saves one image, in the biggest version the website has. The button says how it went, because the toast is behind the row.
+  function saver(value, name) {
+    const words = el("span", {}, "Save image"), button = el("button", { type: "button", className: "button small" }, icon("save"), words);
+    button.onclick = async () => {
+      button.disabled = true;
+      words.textContent = "Saving…";
+      words.textContent = await Images.saveOne(value, isUrl(name) ? "" : name, data).then(() => "Saved!", () => "It wouldn't load");
+      button.disabled = false;
+    };
+    return button;
   }
   $("previous").onclick = () => openRow(opened - 1);
   $("next").onclick = () => openRow(opened + 1);
@@ -239,21 +258,37 @@ function kindOf(s, c) {
 
   // ---------- saving and copying
 
-  function print() {
+  async function print(result) {
+    const { html, css } = await Paper.make(result, progress("Sticking in the photos…", "Skip the rest"));
+    $("print").innerHTML = html; // Paper escapes all page text.
+    $("print").append(el("style", {}, css));
+    const photos = [...$("print").querySelectorAll("img")];
+    await Promise.all([document.fonts.ready, ...photos.map((img) => img.decode().catch(() => {}))]);
     toast("Almost!", 'Choose "Save as PDF" in the print window.');
-    $("print").innerHTML = Formats.body(everythingShown()); // Formats.body escapes all page text.
-    addEventListener("afterprint", () => $("print").replaceChildren(), { once: true });
+    addEventListener("afterprint", () => { photos.forEach((img) => URL.revokeObjectURL(img.src)); $("print").replaceChildren(); }, { once: true });
     window.print();
   }
+  async function saveImages(result) {
+    if (!Images.list(result).length) return toast("No images here.", "Show the image column or clear the search first.", true);
+    const { name, saved, lost, stopped } = await Images.save(result, progress("Grabbing images…", "Stop here"));
+    toast("Secured!", `${plural(saved, "image is", "images are")} in ${name}.${lost && !stopped ? ` ${lost.toLocaleString()} wouldn't load, but list.csv has the links.` : ""}`);
+  }
   const nameSave = (type) => $("save").lastElementChild.replaceChildren(el("i", {}, "Download "), UI.FORMATS[type][0]);
+  let busy = false;
   async function save(type) {
+    if (busy) return;
     format = type;
     nameSave(type);
     $("formats").open = false;
     const result = everythingShown();
     if (!result.sections.length) return toast("Nothing to save.", "Clear the search first.", true);
-    if (type === "pdf") return print();
-    try { toast("Secured!", `${await Store.download(result, type)} is in your downloads.`); } catch (e) { toast("That didn't save.", e.message, true); }
+    busy = true;
+    try {
+      if (type === "pdf") await print(result);
+      else if (type === "images") await saveImages(result);
+      else toast("Secured!", `${await Store.download(result, type, progress("Sticking in the photos…", "Skip the rest"))} is in your downloads.`);
+    } catch (e) { toast("That didn't save.", e.message, true); }
+    busy = false;
   }
   async function copy(type) {
     $("copy").open = false;
@@ -294,7 +329,7 @@ function kindOf(s, c) {
   $("copy").querySelector("summary").append(icon("down"));
   $("columns").querySelector("summary").append(icon("down"));
   $("formats").querySelector("summary").append(icon("down"));
-  $("formats").lastElementChild.append(...Object.entries(UI.FORMATS).map(([value, [name, about]], i) => el("button", { type: "button", className: "option", onclick: () => save(value) }, tag(name, i + 1), el("small", {}, about))));
+  $("formats").lastElementChild.append(...Object.entries(UI.FORMATS).map(([value, [name, about]], i) => el("button", { type: "button", className: "option", hidden: value === "images" && !hasImages, onclick: () => save(value) }, tag(name, i + 1), el("small", {}, about))));
   nameSave(format);
   $("save").onclick = () => save(format);
   open(0);
@@ -302,6 +337,6 @@ function kindOf(s, c) {
   // Print once when opened for a PDF, not again on reload.
   if (new URLSearchParams(location.search).has("print") && !sessionStorage.printed) {
     sessionStorage.printed = "1";
-    setTimeout(print, 100);
+    setTimeout(() => save("pdf"), 100);
   }
 })();

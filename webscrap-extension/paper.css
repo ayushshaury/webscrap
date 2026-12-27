@@ -1,0 +1,152 @@
+/* The scrapbook that becomes a PDF or a saved web page. Every edge is hard, because blurry shadows make a PDF blurry too.
+   As in the app, Scrappy is only for our words. Your data keeps the system font. */
+.p-desk { color-scheme: light; }
+@media screen { .p-desk { background: linear-gradient(#e9edff 1.5px, #0000 0) 0 -1px / 24px 24px, linear-gradient(90deg, #e9edff 1.5px, #0000 0) -1px 0 / 24px 24px, #fff; } }
+.paper { --ink: #0d1136; --mute: #565d86; --line: #d3daff; --edge: #b9c4f5; --soft: #eff1ff; --blue: #2036f5; --words: Scrappy, "Segoe UI", system-ui, sans-serif;
+  max-width: 1000px; margin: 0 auto; padding: 34px clamp(14px, 4vw, 46px) 50px; color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; overflow-wrap: break-word; print-color-adjust: exact; }
+.paper * { box-sizing: border-box; margin: 0; padding: 0; }
+.paper :is(dl, dt, dd) { font-size: inherit; }
+.paper svg { display: block; overflow: visible; }
+.paper a { color: var(--blue); text-decoration: none; }
+.p-tag { display: inline-block; padding: 2px 9px 3px; border-radius: 8px 11px 7px 10px; background: var(--c); color: var(--ink); font-weight: 650; }
+.paper .p-tape { position: absolute; z-index: 1; width: 76px; height: 22px; background: repeating-linear-gradient(-45deg, #fff8 0 5px, #fff0 5px 11px), var(--c);
+  clip-path: polygon(0 0, 100% 0, 96% 17%, 100% 33%, 96% 50%, 100% 67%, 96% 83%, 100% 100%, 0 100%, 4% 83%, 0 67%, 4% 50%, 0 33%, 4% 17%); }
+
+/* ---------- the top: the character, and a note about where the data is from */
+.p-top { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+.p-word svg { height: 44px; aspect-ratio: 395 / 96; }
+.p-pile { display: flex; align-items: center; }
+.p-pile svg { width: 70px; height: 70px; rotate: -10deg; }
+.p-pile svg:nth-child(2) { width: 54px; height: 54px; margin: 26px 0 0 -10px; rotate: 12deg; }
+.p-pile svg:nth-child(3) { width: 56px; height: 56px; margin: -14px 0 0 -6px; rotate: 10deg; }
+.p-hero { display: flex; align-items: center; gap: 34px; margin: 24px 0 58px; }
+.p-me { position: relative; z-index: 0; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 18px; min-width: 236px; min-height: 116px; padding: 16px 24px 16px 28px; }
+.p-me::before { content: ""; position: absolute; z-index: -1; inset: 0; border: 5px solid #fff; border-radius: 42px 52px 46px 58px / 46px 40px 52px 42px; background: #ff9edb; background-clip: padding-box; box-shadow: 0 2px 0 2px var(--edge); rotate: -.7deg; }
+.p-me p { font: 900 20px/1 var(--words); }
+.p-me b { display: block; margin-bottom: 5px; color: var(--blue); font-size: min(66px, calc(250px / var(--n))); line-height: .86; font-weight: 900; }
+.p-face { width: 84px; }
+.p-legs { position: absolute; z-index: -2; top: calc(100% - 13px); left: 50%; display: flex; translate: -50% 0; }
+.p-legs svg { width: 42px; height: 48px; }
+.p-legs svg:first-child { scale: -1 1; }
+.p-star { position: absolute; top: -16px; right: -9px; width: 48px; rotate: 14deg; }
+.p-note { position: relative; flex: 0 1 auto; min-width: 0; padding: 18px 24px 17px; border-radius: 5px 18px 6px 20px; background: #fff; box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--edge); rotate: .7deg; }
+.p-note .p-tape { top: -12px; left: calc(50% - 38px); rotate: 2deg; }
+.p-note h1 { font-size: 21px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.p-note p { margin-top: 4px; color: var(--mute); font-size: 13px; overflow-wrap: anywhere; }
+.p-inside { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 7px; margin: -6px 0 34px; }
+.p-inside span { margin-right: 5px; font: 900 19px/1 var(--words); }
+.p-inside a { padding: 3px 11px 4px; border-radius: 9px 12px 8px 11px; background: var(--c); color: var(--ink); font-weight: 600; }
+.p-inside a:nth-child(odd) { rotate: -1.5deg; }
+.p-inside i { margin-left: 2px; font: 700 14px/1 var(--words); }
+
+/* ---------- a part, on its own sheet of paper */
+.p-part { position: relative; margin-bottom: 36px; }
+.p-title { display: flex; align-items: center; gap: 14px; margin: 0 0 14px 4px; break-after: avoid; break-inside: avoid; }
+.p-title h2 { padding: 5px 15px 7px; border-radius: 13px 17px 11px 15px; background: var(--c); box-shadow: 0 0 0 4px #fff, 0 3px 0 5.5px var(--edge); font-size: 18px; line-height: 1.2; font-weight: 700; rotate: -1.4deg; overflow-wrap: anywhere; }
+.p-title .p-ours { padding: 4px 15px 9px; font: 900 27px/1 var(--words); }
+.p-title span { flex: none; font: 700 16px/1 var(--words); color: var(--mute); }
+.p-corner { position: absolute; z-index: 1; top: 20px; right: -8px; width: 50px; rotate: 11deg; }
+.p-sheet { padding: 9px 12px 7px; border: 2px solid var(--line); border-bottom: 5px solid var(--edge); border-radius: 22px 18px 24px 19px; background: #fff; box-decoration-break: clone; }
+
+.p-table { overflow-x: auto; }
+.p-table table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.p-table th { padding: 3px 9px 8px 0; text-align: left; vertical-align: bottom; }
+.p-table td { padding: 7px 18px 7px 9px; white-space: pre-line; vertical-align: top; }
+.p-table thead td { padding: 0; }
+.p-table tbody td { border-top: 1.5px solid var(--line); }
+.p-table .p-n { width: 1px; padding: 8px 12px 7px 2px; color: var(--mute); font: 700 13px/1.4 var(--words); text-align: right; }
+.p-table .p-number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.p-table th.p-number { padding-right: 9px; }
+.p-table .p-name { font-weight: 600; }
+.p-table .p-link, .p-table .p-long { overflow-wrap: anywhere; min-width: 90px; }
+.p-table .p-link { font-size: .92em; }
+.p-table .p-pic { width: 1px; padding-top: 6px; padding-bottom: 6px; }
+.p-pic img { display: block; width: 48px; height: 48px; object-fit: contain; border: 3px solid #fff; border-radius: 11px 9px 12px 10px; outline: 1.5px solid var(--edge); }
+.p-table tr:has(.p-pic) td { vertical-align: middle; }
+.p-table tr { break-inside: avoid; }
+
+/* Photo dump: every row is a polaroid. */
+.p-snaps { padding-top: 8px; }
+.p-line { display: flex; gap: 24px; margin-bottom: 30px; break-inside: avoid; }
+.p-gap { flex: 1 1 0; }
+.p-snap { position: relative; flex: 1 1 0; min-width: 0; padding: 10px 10px 15px; border-radius: 5px 7px 6px 4px; background: #fff; box-shadow: 0 0 0 1.5px var(--line), 0 3.5px 0 1.5px var(--edge); }
+.p-snap:nth-child(3n + 1) { rotate: -1.5deg; }
+.p-snap:nth-child(3n + 2) { rotate: .5deg; }
+.p-snap:nth-child(3n) { rotate: 1.7deg; }
+.p-line:nth-child(even) .p-snap { rotate: 1.2deg; }
+.p-line:nth-child(even) .p-snap:nth-child(2n) { rotate: -1.4deg; }
+.p-snap .p-tape { top: -11px; left: calc(50% - 38px); rotate: -3deg; }
+.p-line:nth-child(even) .p-tape { left: 10px; rotate: -8deg; }
+.p-snap div { display: grid; place-items: center; height: 176px; padding: 9px; border-radius: 3px; background: color-mix(in srgb, var(--c) 34%, #fff); overflow-wrap: anywhere; text-align: center; }
+.p-snap div a { display: contents; }
+.p-snap img { display: block; max-width: 100%; max-height: 158px; border-radius: 3px; }
+.p-snap figcaption { padding: 10px 4px 0; line-height: 1.35; overflow-wrap: anywhere; }
+.p-snap b { font-weight: 700; }
+.p-snap b a { color: inherit; }
+.p-snap p { margin-top: 2px; color: var(--mute); font-size: .93em; }
+
+/* A card for every row, when there are too many columns for a table. */
+.p-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; break-inside: avoid; }
+.p-record { min-width: 0; padding: 13px 15px 14px; border: 2px solid var(--line); border-bottom: 5px solid var(--edge); border-radius: 20px 17px 22px 18px; background: #fff; }
+.p-record header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.p-record h3 { min-width: 0; font-size: 1.16em; line-height: 1.3; overflow-wrap: anywhere; }
+.p-record h3 i { display: inline-block; margin-right: 8px; padding: 1px 8px 4px; border-radius: 8px 10px 7px 9px; background: var(--c); font: 900 1em/1.2 var(--words); }
+.p-record header a { flex: none; }
+.p-record img { display: block; width: 74px; height: 74px; object-fit: contain; border-radius: 11px 9px 12px 10px; outline: 1.5px solid var(--edge); }
+.p-record dl { display: grid; grid-template-columns: fit-content(42%) 1fr; gap: 5px 10px; }
+.p-record dt .p-tag { padding: 1px 7px 2px; font-size: .9em; overflow-wrap: anywhere; }
+.p-record dd { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+
+.p-details div { display: grid; grid-template-columns: 150px 1fr; gap: 14px; padding: 9px 4px; border-top: 1.5px dashed var(--line); break-inside: avoid; }
+.p-details div:first-child { border: 0; }
+.p-details dt .p-tag { overflow-wrap: anywhere; }
+.p-details dd { overflow-wrap: anywhere; white-space: pre-line; }
+.p-outline { padding: 14px 18px 12px; }
+.p-outline p { margin: 6px 0; padding-left: calc(var(--in) * 26px); overflow-wrap: anywhere; }
+.p-outline .p-tag { margin-right: 9px; padding: 0 7px 3px; font: 700 13px/1.3 var(--words); }
+
+.p-read { padding: 24px 30px 26px; font-size: 1.12em; line-height: 1.6; overflow-wrap: anywhere; }
+.p-read > * { max-width: 74ch; }
+.p-read > * + * { margin-top: 11px; }
+.p-read :is(h3, h4, h5, h6) { margin-top: 22px; line-height: 1.3; letter-spacing: -.01em; break-after: avoid; }
+.p-read > :first-child { margin-top: 0; }
+.p-read h3 { font-size: 1.55em; } .p-read h4 { font-size: 1.28em; } .p-read h5, .p-read h6 { font-size: 1.08em; }
+.p-read .p-li { position: relative; margin-top: 5px; padding-left: 20px; }
+.p-read .p-li::before { content: ""; position: absolute; left: 3px; top: .55em; width: 9px; height: 9px; border-radius: 3px 4px 3px 5px; background: #ff9edb; rotate: 12deg; }
+.p-read .p-li:nth-child(3n)::before { background: #cdfb3e; } .p-read .p-li:nth-child(3n + 1)::before { background: #8fd3ff; }
+.p-read blockquote { padding: 11px 17px; border-radius: 5px 16px 6px 18px; background: #ffe14d; break-inside: avoid; }
+.p-read pre { max-width: none; white-space: pre-wrap; padding: 12px 15px; border-radius: 14px; background: var(--soft); font-size: .9em; }
+
+.p-bye { display: flex; align-items: center; justify-content: center; gap: 12px; padding-top: 8px; font: 900 25px/1 var(--words); break-inside: avoid; }
+.p-bye svg { width: 46px; rotate: 10deg; }
+
+@media (max-width: 640px) {
+  .p-hero { flex-direction: column; align-items: stretch; gap: 56px; margin-bottom: 38px; }
+  .p-line, .p-pair { display: contents; }
+  .p-snaps { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 14px; }
+  .p-record { margin-bottom: 16px; }
+  .p-gap { display: none; }
+  .p-snap div { height: 140px; } .p-snap img { max-height: 122px; }
+  .p-details div { grid-template-columns: 1fr; gap: 4px; }
+  .p-read { padding: 18px; }
+}
+
+/* ---------- on paper. The page has no margins, so the grid reaches its edges and Chrome leaves out its own date and address. */
+@media print {
+  body { background: #fff; }
+  .paper { max-width: none; padding: 38px 46px 66px; font-size: 11.5px; box-decoration-break: clone; }
+  .p-hero { margin: 16px 0 46px; }
+  .p-line { margin-bottom: 26px; }
+  .p-snap div { height: 138px; } .p-snap img { max-height: 120px; } /* three rows on the first page, four on the others */
+  .p-read > * { max-width: none; }
+  .p-wide .p-read > * { max-width: 110ch; }
+}
+@page {
+  margin: 0;
+  /* The grid, drawn as two very thick lines cut into thin strips. A repeated background would turn into a blurry picture on every page, and make long PDFs slow. */
+  @top-left-corner { content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1700' height='1700'%3E%3Cpath d='M850 0v1700M0 850h1700' stroke='%23e9edff' stroke-width='1700' stroke-dasharray='1.5 22.5'/%3E%3C/svg%3E"); width: 1700px; height: 1700px; margin: 0 -1700px -1700px 0; }
+  @bottom-right { content: counter(page) " / " counter(pages); width: 66px; height: 27px; margin: -44px 46px 17px auto; padding-bottom: 3px; border-radius: 10px 13px 9px 12px; background: #cdfb3e; color: #0d1136; font: 900 15px/1 Scrappy, sans-serif; text-align: center; vertical-align: middle; }
+  @bottom-left { width: 420px; height: 27px; margin: -44px auto 17px 50px; color: #565d86; font: 11px/1 "Segoe UI", system-ui, sans-serif; text-align: left; vertical-align: middle; }
+}
+/* Chrome 129 and older can't repeat the space around the page. */
+@supports not (box-decoration-break: clone) { @page { margin: 34px 0 40px; } }

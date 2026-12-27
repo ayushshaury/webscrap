@@ -2,8 +2,8 @@
 const UI = (() => {
   const FORMATS = {
     csv: ["CSV", "Opens in Excel and Google Sheets"], xlsx: ["Excel", "One sheet for each kind of data"],
-    pdf: ["PDF", "For printing and sharing"], md: ["Markdown", "For notes and AI chats"],
-    json: ["JSON", "For the coders"], txt: ["Text", "Just words, no layout"], html: ["HTML", "A page for any browser"],
+    pdf: ["PDF", "A scrapbook, photos and all"], images: ["Images", "The real pictures, in a ZIP"],
+    md: ["Markdown", "For notes and AI chats"], json: ["JSON", "For the coders"], txt: ["Text", "Just words, no layout"], html: ["HTML", "The scrapbook as a web page"],
   };
   // A column keeps its colour everywhere: on the website, in the panel and on the data page.
   const COLORS = ["#ff9edb", "#cdfb3e", "#ffe14d", "#8fd3ff", "#c3adff", "#ff8f4a"];
@@ -80,6 +80,21 @@ const UI = (() => {
     }
   }
 
+  const isUrl = (v) => /^https?:\/\/\S+$/.test(v);
+  const short = (url) => { try { const u = new URL(url); return decodeURI(u.host.replace(/^www\./, "") + u.pathname.replace(/\/$/, "") + u.search); } catch { return url; } };
+  // What a column holds decides how it is shown: "image", "link", "number" or "text".
+  function kindOf(s, c) {
+    if (s.kinds?.[c]) return s.kinds[c];
+    if (s.id === "images" && c === 1) return "image";
+    const some = s.rows.map((r) => r[c]).filter(Boolean).slice(0, 200);
+    if (!some.length) return "text";
+    if (some.every(isUrl)) return /\b(image|photo|picture|thumb|logo|cover)/i.test(s.columns[c]) || some.filter((v) => /\.(png|jpe?g|gif|webp|avif|svg)([?#]|$)/i.test(v)).length > some.length / 2 ? "image" : "link";
+    // Numbers may have a currency or a unit, but the same one throughout. "3 hours ago" and "2 days ago" are not numbers,
+    // and neither is anything that starts with a word, like "Photo 1".
+    const units = new Set(some.map((v) => v.replace(/[\d.,\s\u00a0-]+/g, "")));
+    return units.size <= 2 && some.every((v) => v.length < 40 && /^[^\d\n]{0,6}\d[\d.,\s\u00a0]*[^\d\n]{0,14}$/.test(v) && !/^\D*\p{Ll}{2}/u.test(v)) ? "number" : "text";
+  }
+
   // A word on a piece of coloured paper.
   function tag(text, i) {
     const node = el("b", { className: "tag" }, text);
@@ -87,6 +102,7 @@ const UI = (() => {
     return node;
   }
   const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  const size = (bytes) => (bytes < 1e5 ? `${Math.ceil(bytes / 1e3)} KB` : `${(bytes / 1e6).toLocaleString(undefined, { maximumFractionDigits: bytes < 1e7 ? 1 : 0 })} MB`);
 
   // Menus close after a click elsewhere, or with Esc.
   addEventListener("click", (e) => document.querySelectorAll(".menu[open]").forEach((m) => { if (!m.contains(e.target)) m.open = false; }));
@@ -102,5 +118,5 @@ const UI = (() => {
   document.querySelectorAll("[data-sticker]").forEach((node) => node.prepend(sticker(node.dataset.sticker)));
   document.querySelectorAll("[data-face]").forEach((node) => node.append(face()));
   document.querySelectorAll("[data-legs]").forEach((node) => node.append(...legs()));
-  return { FORMATS, color, el, svg, icon, sticker, scissors, tag, roll, party, plural };
+  return { FORMATS, color, el, svg, icon, sticker, scissors, tag, roll, party, plural, size, isUrl, short, kindOf };
 })();
