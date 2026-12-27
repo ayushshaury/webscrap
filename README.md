@@ -200,6 +200,8 @@ plain JavaScript and Python, with nothing else to install. even my font is homem
 | [`formats.js`](webscrap-extension/formats.js) | writes the spreadsheets and the other plain files |
 | [`webscrap-python/`](webscrap-python) | the backup, which also works by itself |
 
+i'm free to use, change and share under the [MIT license](LICENSE). just keep the license and copyright note with me.
+
 <br>
 
 <p align="center">
